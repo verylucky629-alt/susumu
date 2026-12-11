@@ -1,0 +1,1200 @@
+(function () {
+  'use strict';
+
+  /* ---------- 바깥에서 바꾸는 값 ---------- */
+  var CONFIG = {
+    // 후원 링크. 비워 두면 준비 중 안내가 보여요. 예: https://ko-fi.com/...
+    donateUrl: '',
+    // 구글 애드센스. 둘 다 채우면 광고 자리에 광고가 붙어요.
+    adsenseClient: '',
+    adsenseSlot: '',
+    // 공유할 주소. 비워 두면 지금 열린 주소를 써요.
+    shareUrl: '',
+    shareText: '스스무로 30분 집중하고 한 줄 기록 남기기'
+  };
+
+  /* ---------- 작은 도구들 ---------- */
+  var $ = function (sel, root) { return (root || document).querySelector(sel); };
+  var pad2 = function (n) { return (n < 10 ? '0' : '') + n; };
+  var CIRC = 2 * Math.PI * 132;
+  var DAYS = ['일', '월', '화', '수', '목', '금', '토'];
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  var store = {
+    get: function (key, fallback) {
+      try { var raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; }
+      catch (e) { return fallback; }
+    },
+    set: function (key, value) {
+      try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+    }
+  };
+
+  function todayKey(d) {
+    var t = d || new Date();
+    return t.getFullYear() + '-' + pad2(t.getMonth() + 1) + '-' + pad2(t.getDate());
+  }
+  function dayName(dateStr) {
+    var p = dateStr.split('-').map(Number);
+    return DAYS[new Date(p[0], p[1] - 1, p[2]).getDay()];
+  }
+  function hhmm(ms) {
+    var d = new Date(ms);
+    return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+  function hhmmToMin(s) {
+    var p = String(s || '').split(':').map(Number);
+    return (p[0] || 0) * 60 + (p[1] || 0);
+  }
+  function minutesBetween(start, end) {
+    var s = hhmmToMin(start), e = hhmmToMin(end);
+    if (e > s) return e - s;
+    if (e < s) return 1440 - s + e;
+    return 0;
+  }
+  function isoFromLocal(dateStr, timeStr, nextDay) {
+    var d = dateStr.split('-').map(Number);
+    var t = timeStr.split(':').map(Number);
+    var dt = new Date(d[0], d[1] - 1, d[2] + (nextDay ? 1 : 0), t[0] || 0, t[1] || 0, 0);
+    return dt.toISOString();
+  }
+
+  /* ---------- 저장 키 ---------- */
+  var K_SETTINGS = 'susumu.settings.v1';
+  var K_RECORDS = 'susumu.records.v1';
+  var K_TIMER = 'susumu.timer.v1';
+  var K_SLUMP = 'susumu.slump.v1';
+
+  var settings = Object.assign({ sound: true, url: '', calendarId: '', nickname: '' }, store.get(K_SETTINGS, {}));
+  var records = [];
+  var savedRecords = store.get(K_RECORDS, []);
+  if (Array.isArray(savedRecords)) {
+    records = savedRecords.filter(function (r) {
+      return r && r.id && r.date && r.start && r.end;
+    });
+  }
+
+  var TAGS = ['공부', '도안', '집안일', '휴식', '식사/간식'];
+  var TAG_CLASS = { '휴식': 't-rest', '집안일': 't-house', '식사/간식': 't-meal' };
+
+  /* ---------- 마스코트의 말 ---------- */
+  var MSG = {
+    hello: [
+      '{name}, 오늘도 여기 앉아 주셨네요. {n}분만 같이 해 볼까요?',
+      '타이머는 제가 셀게요. {name}은 하던 것만 이어 가면 돼요.',
+      '숨 한 번 크게 쉬고, 자, 시작해 볼까요?',
+      '오늘 몇 개를 하느냐보다, 하나를 시작하는 게 더 어려운 거 알아요.',
+      '여기 있는 것만으로도 준비는 끝났어요. 시작 버튼만 눌러 주세요.',
+      '지금 이 순간부터 {n}분은 {name} 거예요. 아무도 못 가져가요.',
+      '잘하고 싶은 마음은 알겠는데, 일단 손부터 움직여 봐요. 머리는 따라올 거예요.',
+      '오늘 컨디션이 어떻든, 여기 와서 한 번 눌러 보는 것부터가 시작이에요.'
+    ],
+    startFocus: [
+      '좋아요, 시작! 이 {n}분 동안 알림은 제가 조용히 막아 둘게요.',
+      '출발이에요. 끝나면 제일 먼저 박수 쳐 줄게요.',
+      '지금부터 딱 {n}분. 끝나고 마실 것 하나 생각해 두세요.',
+      '시작했어요. 잘하려고 하지 말고, 그냥 계속하기만 하면 돼요.',
+      '타이머 돌아가고 있어요. {name} 속도로 가면 됩니다.',
+      '{n}분이 짧아 보여도 쌓이면 진짜 커져요. 저는 그거 봤어요.',
+      '지금부터 {name} 시간이에요. 저는 옆에서 조용히 응원할게요.'
+    ],
+    startBreak: [
+      '쉬는 시간 시작이에요. 이 10분은 아무것도 안 해도 됩니다.',
+      '일어나서 어깨 한 번 돌리고, 물 한 모금 마셔요.',
+      '폰은 잠깐 내려놓고 창밖이라도 봐요. 그게 제일 빠른 충전이에요.'
+    ],
+    startSlump: [
+      '하고 싶은 만큼만 해요. 5분만 하고 멈춰도 돼요.',
+      '오늘은 양보다 마음이 먼저예요. 편하게 시작해요.',
+      '억지로 채우지 않아도 돼요. 지금 누르신 것만으로 충분해요.'
+    ],
+    during: [
+      '어깨에 힘 빠졌어요. 한 번 내리고 계속해요.',
+      '물 한 모금 마시고 다시 가요. 제가 보고 있을게요.',
+      '집중이 흐트러졌으면 다시 시작하면 돼요. 몇 번이든 괜찮아요.',
+      '지금 잘 안 잡혀도 괜찮아요. 화면 한 번 멀리 두고 다시 봐요.'
+    ],
+    during10: [
+      '10분 남았어요. 지금 속도 그대로 좋아요.',
+      '10분 남았어요. 마무리할 것 하나만 골라 볼까요?'
+    ],
+    during5: [
+      '5분 남았어요. 지금 하는 것까지만 하고 손 떼도 충분해요.',
+      '5분 남았어요. 마지막 스퍼트 말고, 마지막 정리예요.'
+    ],
+    during3: [
+      '3분 남았어요. 여기까지 온 것만으로 잘하고 계세요.',
+      '3분 남았어요. 남은 건 조금 있다 해도 돼요.'
+    ],
+    during1: [
+      '1분 남았어요. 마지막 숨 한 번 쉬어요.',
+      '1분 남았어요. 끝나면 제가 박수 칠게요.'
+    ],
+    duringBreak: [
+      '쉬는 중이에요. 화면에서 눈 떼고 창밖 한 번 봐요.',
+      '물 한 모금, 어깨 한 번. 그거면 충분해요.',
+      '지금은 아무 생각 안 해도 돼요. 그게 쉬는 거예요.'
+    ],
+    completeFocus: [
+      '{n}분 완료! {name}, 짝짝짝. 오늘 이 {n}분은 확실히 남았어요.',
+      '끝났어요! 해낸 걸 바로 적어 두면 나중에 힘이 돼요.',
+      '완주했어요. 이제 물 한 잔 마시고 10분 쉬어요.',
+      '{n}분 채웠어요. 잘한 일은 잊어버리니까 제가 기록해 둘게요.',
+      '수고했어요! 방금 하신 일, 한 줄로 남겨 둘까요?'
+    ],
+    completeBreak: [
+      '10분 쉬었어요. 이제 다시 할 수 있는 만큼만 해 봐요.',
+      '충전 끝! 다음 집중도 {name} 속도로 가요.'
+    ],
+    completeSlump: [
+      '여기까지 해도 충분해요. 안 한 것보다 한 게 훨씬 커요.',
+      '끝까지 안 채워도 괜찮아요. 시작한 것만으로 오늘은 이긴 거예요.',
+      '여기서 멈춰도 돼요. 오늘의 {name}은 이미 잘하고 있어요.'
+    ],
+    slump: [
+      '아무것도 안 하고 숨만 쉬어도 오늘 몫은 충분해요.',
+      '생각이 많을 땐 10분만 눈 감고 있어도 뇌가 정리돼요.',
+      '지금 잘 안 풀리는 거, {name} 잘못이 아니에요. 오늘 컨디션이 그런 거예요.',
+      '억지로 시작하지 않아도 돼요. 물 한 잔 마시고 다시 불러 주세요.',
+      '마음이 무거운 날은 시간을 채우는 게 목표가 아니에요. 버티는 게 목표예요.',
+      '저는 여기 있을게요. 하고 싶은 말 있으면 편하게 던져 주세요.',
+      '잘하고 있어요. 지금 이 순간에도 충분히.',
+      '숨만 쉬어도 되는 시간이 있어요. 지금이 그 시간이에요.',
+      '답답할 땐 손에 물건 하나만 잡아도 조금 풀려요. 컵이라도 들어 봐요.',
+      '오늘 하루가 마음대로 안 되는 것과 {name}이 못하는 건 다른 얘기예요.',
+      '울고 싶으면 울어도 돼요. 저는 안 가고 기다릴게요.',
+      '지금은 아무 결론 안 내도 돼요. 결론은 마음이 좀 올라온 뒤에 내요.',
+      '{name}은 생각보다 훨씬 잘 버티고 있어요. 제가 옆에서 봤어요.',
+      '아무것도 못 한 날처럼 느껴져도, 오늘 여기까지 온 거 다 한 거예요.',
+      '지금은 쉬는 게 제일 생산적인 일이에요. 진짜로요.'
+    ],
+    slumpOn: [
+      '그럴 땐 안 해도 돼요. 오늘은 {name} 편하게 모셔 둘게요.',
+      '그 말 해 주셔서 고마워요. 지금부터는 다그치지 않을게요.',
+      '알려 주셔서 고마워요. 오늘은 마음 쪽을 먼저 볼게요.'
+    ],
+    slumpOff: [
+      '조금 나아지셨다니 다행이에요. 언제든 다시 말해 주세요.',
+      '좋아요, 그럼 다시 가볍게 가 볼까요?'
+    ],
+    cheer: [
+      '잠깐 허리 펴고, 어깨 뒤로. 네, 그 자세예요.',
+      '지금 이 시간이 쌓이면 나중에 {name}이 제일 무서운 사람이 돼요.',
+      '잘 안 되는 날도 기록하면 자산이 돼요. 저는 그렇게 봐요.',
+      '오늘 한 것 중에 제일 잘한 건, 여기 앉아서 시작한 거예요.',
+      '{name}은 한 번 붙으면 은근히 오래 가는 사람이에요. 제가 알아요.',
+      '저 커피 한 잔 옆에 두고 계속 응원하고 있을게요.',
+      '잠깐 웃고 가요. 잘 웃는 사람이 더 잘 버텨요.',
+      '오늘 하루도 {name} 편이에요. 저도 {name} 편이고요.',
+      '물 마시고, 어깨 내리고, 다시 해요. 그거면 충분해요.',
+      '{name} 손끝에 있는 것들이 결국 다 남을 거예요.'
+    ],
+    paused: [
+      '잠깐 멈췄어요. 다시 누르면 이어서 셀게요.',
+      '쉬어 가도 돼요. 남은 시간은 그대로 두었어요.'
+    ],
+    resume: [
+      '다시 시작! 이어서 갑니다.',
+      '좋아요, 남은 시간부터 다시 셀게요.'
+    ],
+    reset: [
+      '타이머를 새로 맞췄어요. 준비되면 말해 주세요.',
+      '처음부터 다시 맞췄어요. 언제든 시작하세요.'
+    ],
+    preset: [
+      '시간을 바꿨어요. 준비되면 눌러 주세요.',
+      '좋아요, 이 시간으로 맞춰 뒀어요.'
+    ],
+    back: [
+      '다녀오셨어요? 남은 시간은 정확하게 세어 뒀어요.',
+      '돌아오셨네요. 타이머는 안 도망갔어요.'
+    ],
+    recordAsk: [
+      '방금 그 시간, 뭐 하셨어요? 짧게 한 줄만 남겨 둬요.',
+      '기록은 나중에 {name}을 위한 거예요. 지금 한 줄만 적어 둘까요?'
+    ],
+    recordSaved: [
+      '기록 완료! 이렇게 남겨 두면 나중에 {name}이 훨씬 편해요.',
+      '적어 뒀어요. 오늘 하루가 조금 더 단단해졌네요.',
+      '오늘 기록이 하나 더 쌓였어요. 조용히 잘 가고 있어요.'
+    ],
+    copied: [
+      '복사됐어요. 채팅에 붙여 주시면 제가 바로 캘린더에 넣을게요.'
+    ],
+    syncOk: [
+      '캘린더에도 넣어 뒀어요. 따로 적을 필요 없어요.',
+      '캘린더에 조용히 올려 뒀어요.'
+    ],
+    syncFail: [
+      '캘린더 전송이 안 됐어요. 기록은 여기 저장해 뒀으니 설정에서 주소를 한 번 봐 주세요.'
+    ],
+    nameSaved: [
+      '좋아요, 이제 {name}이라고 부를게요.',
+      '호칭을 저장했어요. 마음에 안 들면 언제든 바꿔요.'
+    ]
+  };
+
+  function displayName() {
+    var n = (settings.nickname || '').trim();
+    return n || '메이트님';
+  }
+  function hasBatchim(word) {
+    if (!word) return false;
+    var c = word.charCodeAt(word.length - 1);
+    if (c < 0xAC00 || c > 0xD7A3) return false;
+    return (c - 0xAC00) % 28 !== 0;
+  }
+  function applyName(text) {
+    var name = displayName();
+    var bit = hasBatchim(name);
+    return text
+      .replace(/\{name\}(이라고|라고)/g, name + (bit ? '이라고' : '라고'))
+      .replace(/\{name\}(으로|로)/g, name + (bit ? '으로' : '로'))
+      .replace(/\{name\}(은|는)/g, name + (bit ? '은' : '는'))
+      .replace(/\{name\}(이|가)/g, name + (bit ? '이' : '가'))
+      .replace(/\{name\}(을|를)/g, name + (bit ? '을' : '를'))
+      .replace(/\{name\}(과|와)/g, name + (bit ? '과' : '와'))
+      .replace(/\{name\}/g, name);
+  }
+
+  var lastPick = new WeakMap();
+  function pick(list) {
+    if (!list || !list.length) return '';
+    if (list.length === 1) return list[0];
+    var i = Math.floor(Math.random() * list.length);
+    var prev = lastPick.get(list);
+    if (i === prev) i = (i + 1) % list.length;
+    lastPick.set(list, i);
+    return list[i];
+  }
+
+  /* ---------- 요소 ---------- */
+  var msgEl = $('#msg');
+  var bubble = $('#bubble');
+  var coach = $('#coach');
+  var live = $('#live');
+  var timeEl = $('#time');
+  var hintEl = $('#hint');
+  var prog = $('#prog');
+  var modeChip = $('#modeChip');
+  var cycleInfo = $('#cycleInfo');
+  var startBtn = $('#startBtn');
+  var resetBtn = $('#resetBtn');
+  var presets = $('#presets');
+  var slumpBtn = $('#slumpBtn');
+  var slumpNote = $('#slumpNote');
+  var cheerBtn = $('#cheerBtn');
+  var soundBtn = $('#soundBtn');
+  var settingsBtn = $('#settingsBtn');
+  var toastEl = $('#toast');
+  var recList = $('#recordList');
+  var emptyEl = $('#emptyRecords');
+  var todayTotal = $('#todayTotal');
+  var addRecordBtn = $('#addRecordBtn');
+  var copyBtn = $('#copyBtn');
+  var syncNote = $('#syncNote');
+
+  var sheet = $('#sheet');
+  var recStart = $('#recStart');
+  var recEnd = $('#recEnd');
+  var recMins = $('#recMins');
+  var recMemo = $('#recMemo');
+  var tagRow = $('#tagRow');
+  var saveRecBtn = $('#saveRecBtn');
+
+  var settingsSheet = $('#settings');
+  var setName = $('#setName');
+  var setSound = $('#setSound');
+  var notiBtn = $('#notiBtn');
+  var notiState = $('#notiState');
+  var setUrl = $('#setUrl');
+  var setCal = $('#setCal');
+  var testUrlBtn = $('#testUrlBtn');
+  var saveSetBtn = $('#saveSetBtn');
+  var gsCode = $('#gsCode');
+  var copyCode = $('#copyCode');
+
+  /* ---------- 말하기 ---------- */
+  var typeTimer = null;
+  function say(list, vars) {
+    var text = typeof list === 'string' ? list : pick(list);
+    if (!text) return text;
+    if (vars) {
+      text = text.replace(/\{(\w+)\}/g, function (m, key) {
+        return vars[key] != null ? String(vars[key]) : m;
+      });
+    }
+    text = applyName(text);
+    bubble.classList.remove('pop');
+    void bubble.offsetWidth;
+    bubble.classList.add('pop');
+    if (typeTimer) { clearInterval(typeTimer); typeTimer = null; }
+    if (reduced || text.length > 110) {
+      msgEl.textContent = text;
+      live.textContent = text;
+      return text;
+    }
+    msgEl.textContent = '';
+    var i = 0;
+    typeTimer = setInterval(function () {
+      i += 2;
+      msgEl.textContent = text.slice(0, i);
+      if (i >= text.length) {
+        clearInterval(typeTimer);
+        typeTimer = null;
+        msgEl.textContent = text;
+      }
+    }, 20);
+    live.textContent = text;
+    return text;
+  }
+
+  var toastTimer = null;
+  function toast(text) {
+    toastEl.textContent = text;
+    toastEl.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 2600);
+  }
+
+  /* ---------- 소리 ---------- */
+  var actx = null;
+  function audioCtx() {
+    if (!actx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      actx = new AC();
+    }
+    if (actx.state === 'suspended') actx.resume().catch(function () {});
+    return actx;
+  }
+  function chime() {
+    if (!settings.sound) return;
+    var ctx = audioCtx();
+    if (!ctx) return;
+    var now = ctx.currentTime;
+    var notes = [[784, 0], [988, 0.16], [1319, 0.32], [1568, 0.5]];
+    notes.forEach(function (pair) {
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = pair[0];
+      var t = now + pair[1];
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.14, t + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 1.15);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 1.2);
+    });
+  }
+  document.addEventListener('pointerdown', function once() {
+    audioCtx();
+    document.removeEventListener('pointerdown', once);
+  }, { passive: true });
+
+  /* ---------- 알림 ---------- */
+  function notiSupported() { return typeof window.Notification !== 'undefined'; }
+  function updateNoti() {
+    if (!notiSupported()) {
+      notiState.textContent = '아이폰은 홈 화면에 추가한 뒤 알림을 켤 수 있어요';
+      notiBtn.disabled = true;
+      notiBtn.textContent = '지원 안 함';
+      notiBtn.style.opacity = '.5';
+      return;
+    }
+    var p = Notification.permission;
+    if (p === 'granted') {
+      notiState.textContent = '화면을 보고 있지 않을 때 알려드려요';
+      notiBtn.textContent = '켜짐';
+      notiBtn.disabled = true;
+      notiBtn.style.opacity = '.6';
+    } else if (p === 'denied') {
+      notiState.textContent = '브라우저 설정에서 알림을 허용해 주세요';
+      notiBtn.textContent = '막힘';
+      notiBtn.disabled = true;
+      notiBtn.style.opacity = '.5';
+    } else {
+      notiState.textContent = '화면을 보고 있지 않을 때 알려드려요';
+      notiBtn.textContent = '허용';
+      notiBtn.disabled = false;
+      notiBtn.style.opacity = '';
+    }
+  }
+  notiBtn.addEventListener('click', function () {
+    if (!notiSupported()) { toast('이 브라우저는 알림을 지원하지 않아요'); return; }
+    Notification.requestPermission().then(function () {
+      updateNoti();
+      if (Notification.permission === 'granted') toast('알림을 허용했어요');
+    }).catch(function () {});
+  });
+  function notifyComplete(text) {
+    if (!notiSupported() || Notification.permission !== 'granted' || !document.hidden) return;
+    try {
+      new Notification('스스무', {
+        body: text,
+        icon: './icons/icon-192.png',
+        tag: 'lotto-complete',
+        silent: true
+      });
+    } catch (e) {}
+  }
+
+  /* ---------- 타이머 ---------- */
+  var T = {
+    mode: 'focus',
+    duration: 30 * 60 * 1000,
+    remaining: 30 * 60 * 1000,
+    endAt: 0,
+    running: false,
+    done: false,
+    sessionStart: 0,
+    lastMode: 'focus',
+    fired: {},
+    lastNudgeAt: 0
+  };
+  var pendingRecord = null;
+
+  var savedT = store.get(K_TIMER, null);
+  if (savedT && typeof savedT.duration === 'number') {
+    T.duration = savedT.duration;
+    T.mode = savedT.mode === 'break' ? 'break' : 'focus';
+    T.lastMode = savedT.lastMode === 'break' ? 'break' : 'focus';
+    T.sessionStart = savedT.sessionStart || 0;
+    T.done = !!savedT.done;
+    if (savedT.running && savedT.endAt) {
+      var left = savedT.endAt - Date.now();
+      if (left > 0) {
+        T.running = true;
+        T.endAt = savedT.endAt;
+        T.remaining = left;
+        T.done = false;
+        T.lastNudgeAt = Date.now();
+      } else {
+        T.running = false;
+        T.done = true;
+        T.remaining = 0;
+        T.lastMode = T.mode;
+        T.completedAt = savedT.endAt;
+        pendingRecord = {
+          startMs: T.sessionStart || savedT.endAt - T.duration,
+          endMs: savedT.endAt,
+          mode: T.mode
+        };
+        T.sessionStart = 0;
+      }
+    } else {
+      T.remaining = Math.max(0, Math.min(Number(savedT.remaining) || T.duration, T.duration));
+      if (T.done && savedT.completedAt) {
+        pendingRecord = {
+          startMs: savedT.completedAt - T.duration,
+          endMs: savedT.completedAt,
+          mode: T.mode
+        };
+      }
+    }
+  }
+
+  function persistTimer() {
+    store.set(K_TIMER, {
+      duration: T.duration,
+      remaining: T.remaining,
+      endAt: T.endAt,
+      running: T.running,
+      done: T.done,
+      mode: T.mode,
+      sessionStart: T.sessionStart,
+      lastMode: T.lastMode,
+      completedAt: T.completedAt || 0
+    });
+  }
+
+  function remainMs() {
+    return T.running ? Math.max(0, T.endAt - Date.now()) : T.remaining;
+  }
+
+  function render() {
+    var remain = remainMs();
+    var sec = Math.ceil(remain / 1000);
+    var mm = Math.floor(sec / 60);
+    var ss = sec % 60;
+    var text = pad2(mm) + ':' + pad2(ss);
+    if (timeEl.textContent !== text) timeEl.textContent = text;
+
+    var ratio = T.duration > 0 ? Math.min(1, Math.max(0, remain / T.duration)) : 0;
+    prog.style.strokeDashoffset = (CIRC * (1 - ratio)).toFixed(1);
+
+    modeChip.textContent = T.mode === 'break' ? '휴식' : '집중';
+    modeChip.className = 'modeChip' + (T.mode === 'break' ? ' break' : ' focus');
+    cycleInfo.textContent = (T.duration / 60000) + '분 세션';
+    $('#timerCard').classList.toggle('break', T.mode === 'break');
+
+    var hint = '시작 버튼을 눌러 주세요';
+    if (T.running) hint = T.mode === 'break' ? '쉬는 중' : '집중하는 중';
+    else if (T.done) hint = T.mode === 'break' ? '잘 쉬었어요' : '완료';
+    else if (remain < T.duration) hint = '잠깐 멈춤';
+    else if (T.mode === 'break') hint = '10분 쉬어 볼까요?';
+    if (hintEl.textContent !== hint) hintEl.textContent = hint;
+
+    var label = '시작';
+    var isBreakNext = false;
+    if (T.running) label = '일시정지';
+    else if (T.done && T.lastMode === 'focus') { label = '10분 쉬기'; isBreakNext = true; }
+    else if (T.done) label = '다시 시작';
+    if (startBtn.textContent !== label) startBtn.textContent = label;
+    startBtn.classList.toggle('breakBtn', isBreakNext);
+
+    resetBtn.disabled = !T.running && !T.done && remain === T.duration;
+
+    var mins = T.duration / 60000;
+    Array.prototype.forEach.call(presets.querySelectorAll('button'), function (b) {
+      var on = Number(b.dataset.min) === mins && b.dataset.mode === T.mode;
+      b.classList.toggle('on', on);
+    });
+
+    document.title = T.running ? text + ' 스스무' : '스스무';
+  }
+
+  function startTimer() {
+    if (T.remaining <= 0) T.remaining = T.duration;
+    var fresh = !T.sessionStart;
+    if (fresh) T.sessionStart = Date.now();
+    T.running = true;
+    T.done = false;
+    T.endAt = Date.now() + T.remaining;
+    T.fired = {};
+    T.lastNudgeAt = Date.now();
+    persistTimer();
+    render();
+    say(T.mode === 'break' ? MSG.startBreak : (isSlump() ? MSG.startSlump : MSG.startFocus), { n: Math.round(T.duration / 60000) });
+  }
+
+  function pauseTimer() {
+    T.remaining = Math.max(0, T.endAt - Date.now());
+    T.running = false;
+    T.endAt = 0;
+    persistTimer();
+    render();
+    say(MSG.paused);
+  }
+
+  function resetTimer() {
+    T.running = false;
+    T.done = false;
+    T.endAt = 0;
+    T.remaining = T.duration;
+    T.sessionStart = 0;
+    T.fired = {};
+    persistTimer();
+    render();
+    say(MSG.reset);
+  }
+
+  function setPreset(minutes, mode, quiet) {
+    T.duration = minutes * 60 * 1000;
+    T.remaining = T.duration;
+    T.mode = mode;
+    T.running = false;
+    T.done = false;
+    T.endAt = 0;
+    T.sessionStart = 0;
+    T.fired = {};
+    persistTimer();
+    render();
+    if (!quiet) say(MSG.preset);
+  }
+
+  function complete(restored) {
+    var endMs = Date.now();
+    var startMs = T.sessionStart || (endMs - T.duration);
+    var wasMode = T.mode;
+    T.running = false;
+    T.done = true;
+    T.remaining = 0;
+    T.endAt = 0;
+    T.lastMode = wasMode;
+    T.completedAt = endMs;
+    pendingRecord = { startMs: startMs, endMs: endMs, mode: wasMode };
+    T.sessionStart = 0;
+    persistTimer();
+    render();
+
+    var text = say(wasMode === 'break' ? MSG.completeBreak : (isSlump() ? MSG.completeSlump : MSG.completeFocus), { n: Math.round(T.duration / 60000) });
+    if (!restored) {
+      chime();
+      notifyComplete(text);
+    }
+    if (!restored && !document.hidden) {
+      setTimeout(function () { if (T.done) openRecord(); }, 1100);
+    }
+  }
+
+  function tick() {
+    if (!T.running) return;
+    var left = T.endAt - Date.now();
+    if (left <= 0) {
+      T.remaining = 0;
+      complete(false);
+      return;
+    }
+    T.remaining = left;
+
+    var sec = Math.ceil(left / 1000);
+    var slump = isSlump();
+    if (T.mode === 'focus') {
+      if (sec <= 600 && !T.fired.m600) { T.fired.m600 = 1; say(slump ? MSG.slump : MSG.during10); }
+      else if (sec <= 300 && !T.fired.m300) { T.fired.m300 = 1; say(slump ? MSG.slump : MSG.during5); }
+      else if (sec <= 180 && !T.fired.m180) { T.fired.m180 = 1; say(slump ? MSG.slump : MSG.during3); }
+      else if (sec <= 60 && !T.fired.m60) { T.fired.m60 = 1; say(slump ? MSG.slump : MSG.during1); }
+      else if (Date.now() - T.lastNudgeAt > 5 * 60 * 1000) {
+        T.lastNudgeAt = Date.now();
+        say(slump ? MSG.slump : MSG.during);
+      }
+    } else {
+      if (sec <= 300 && !T.fired.b300) { T.fired.b300 = 1; say(slump ? MSG.slump : MSG.duringBreak); }
+      else if (sec <= 60 && !T.fired.b60) { T.fired.b60 = 1; say(slump ? MSG.slump : MSG.duringBreak); }
+      else if (Date.now() - T.lastNudgeAt > 4 * 60 * 1000) {
+        T.lastNudgeAt = Date.now();
+        say(slump ? MSG.slump : MSG.duringBreak);
+      }
+    }
+    render();
+  }
+
+  startBtn.addEventListener('click', function () {
+    if (T.running) { pauseTimer(); return; }
+    if (T.done) {
+      if (T.lastMode === 'focus') { setPreset(10, 'break', true); startTimer(); }
+      else { setPreset(30, 'focus', true); startTimer(); }
+      return;
+    }
+    startTimer();
+  });
+  resetBtn.addEventListener('click', resetTimer);
+
+  presets.addEventListener('click', function (e) {
+    var btn = e.target.closest('button');
+    if (!btn) return;
+    setPreset(Number(btn.dataset.min), btn.dataset.mode);
+  });
+
+  /* ---------- 쳐짐 모드 ---------- */
+  function isSlump() {
+    var s = store.get(K_SLUMP, null);
+    return !!(s && s.date === todayKey());
+  }
+  function applySlump() {
+    var on = isSlump();
+    coach.classList.toggle('slump', on);
+    slumpBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    slumpBtn.textContent = on ? '조금 나아졌어요' : '지금 좀 쳐져요';
+    slumpNote.hidden = !on;
+  }
+  slumpBtn.addEventListener('click', function () {
+    var on = !isSlump();
+    store.set(K_SLUMP, on ? { date: todayKey() } : null);
+    applySlump();
+    say(on ? MSG.slumpOn : MSG.slumpOff);
+  });
+  cheerBtn.addEventListener('click', function () {
+    say(isSlump() ? MSG.slump : MSG.cheer);
+  });
+
+  /* ---------- 기록 ---------- */
+  var selectedTag = '공부';
+  var lastTag = store.get('susumu.lastTag', '공부');
+  if (TAGS.indexOf(lastTag) >= 0) selectedTag = lastTag;
+
+  function renderTags() {
+    tagRow.innerHTML = '';
+    TAGS.forEach(function (tag) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = tag;
+      b.className = tag === selectedTag ? 'on' : '';
+      b.addEventListener('click', function () {
+        selectedTag = tag;
+        renderTags();
+      });
+      tagRow.appendChild(b);
+    });
+  }
+
+  function updateMins() {
+    var m = minutesBetween(recStart.value, recEnd.value);
+    recMins.textContent = m > 0 ? m + '분' : '시간 확인';
+  }
+  recStart.addEventListener('change', updateMins);
+  recEnd.addEventListener('change', updateMins);
+
+  function openRecord(opts) {
+    opts = opts || {};
+    var startMs, endMs;
+    if (opts.startMs && opts.endMs) {
+      startMs = opts.startMs;
+      endMs = opts.endMs;
+    } else if (T.sessionStart) {
+      startMs = T.sessionStart;
+      endMs = Date.now();
+    } else if (pendingRecord && Date.now() - pendingRecord.endMs < 3 * 60 * 60 * 1000) {
+      startMs = pendingRecord.startMs;
+      endMs = pendingRecord.endMs;
+    } else {
+      endMs = Date.now();
+      startMs = endMs - T.duration;
+    }
+    recStart.value = hhmm(startMs);
+    recEnd.value = hhmm(endMs);
+    recMemo.value = '';
+    selectedTag = TAGS.indexOf(lastTag) >= 0 ? lastTag : '공부';
+    renderTags();
+    updateMins();
+    sheet.hidden = false;
+    document.body.style.overflow = 'hidden';
+  }
+  function closeRecord() {
+    sheet.hidden = true;
+    document.body.style.overflow = '';
+  }
+  addRecordBtn.addEventListener('click', function () { openRecord(); });
+  saveRecBtn.addEventListener('click', saveRecord);
+
+  function saveRecord() {
+    var s = recStart.value, e = recEnd.value;
+    if (!s || !e) { toast('시작과 끝 시간을 적어 주세요'); return; }
+    var m = minutesBetween(s, e);
+    if (!m) { toast('끝 시간이 시작보다 늦어야 해요'); return; }
+    if (m > 24 * 60) { toast('시간을 한 번 더 확인해 주세요'); return; }
+    var rec = {
+      id: 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      date: todayKey(),
+      start: s,
+      end: e,
+      minutes: m,
+      tag: selectedTag,
+      memo: (recMemo.value || '').trim(),
+      createdAt: Date.now(),
+      sync: 'local'
+    };
+    lastTag = selectedTag;
+    store.set('susumu.lastTag', lastTag);
+    records.push(rec);
+    sortRecords();
+    saveRecords();
+    renderRecords();
+    closeRecord();
+    pendingRecord = null;
+    say(MSG.recordSaved);
+    toast('기록했어요');
+    if (settings.url) syncRecord(rec);
+  }
+
+  function sortRecords() {
+    records.sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+      return a.start < b.start ? -1 : a.start > b.start ? 1 : 0;
+    });
+  }
+  function saveRecords() {
+    try { localStorage.setItem(K_RECORDS, JSON.stringify(records)); } catch (e) {}
+  }
+
+  function tagEl(tag) {
+    var el = document.createElement('span');
+    el.className = 'recTag' + (TAG_CLASS[tag] ? ' ' + TAG_CLASS[tag] : '');
+    el.textContent = tag;
+    return el;
+  }
+
+  function renderRecords() {
+    var today = todayKey();
+    var list = records.filter(function (r) { return r.date === today; });
+    recList.innerHTML = '';
+    emptyEl.hidden = list.length > 0;
+    var total = 0;
+    list.forEach(function (r) {
+      total += r.minutes;
+      var li = document.createElement('li');
+
+      var t = document.createElement('div');
+      t.className = 'recTime';
+      var b1 = document.createElement('b'); b1.textContent = r.start;
+      t.appendChild(b1);
+      t.appendChild(document.createTextNode('~' + r.end));
+
+      var main = document.createElement('div');
+      main.className = 'recMain';
+      main.appendChild(tagEl(r.tag));
+      var memo = document.createElement('span');
+      memo.className = 'recMemo';
+      memo.textContent = r.memo || '메모 없음';
+      main.appendChild(memo);
+
+      var end = document.createElement('div');
+      end.className = 'recEnd';
+      var mm = document.createElement('span');
+      mm.className = 'recMin';
+      mm.textContent = r.minutes + '분';
+      end.appendChild(mm);
+
+      if (settings.url) {
+        var badge = document.createElement('span');
+        badge.className = 'recBadge ' + (r.sync === 'synced' ? 'ok' : r.sync === 'failed' ? 'fail' : r.sync === 'sending' ? 'sending' : 'local');
+        badge.textContent = r.sync === 'synced' ? '캘린더' : r.sync === 'failed' ? '전송 실패' : r.sync === 'sending' ? '보내는 중' : r.sync === 'sent' ? '전송함' : '이 기기';
+        end.appendChild(badge);
+        if (r.sync === 'failed') {
+          var retry = document.createElement('button');
+          retry.type = 'button';
+          retry.className = 'retry';
+          retry.textContent = '다시 보내기';
+          retry.addEventListener('click', function () { syncRecord(r); });
+          end.appendChild(retry);
+        }
+      }
+
+      var del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'del';
+      del.textContent = '삭제';
+      del.addEventListener('click', function () {
+        records = records.filter(function (x) { return x.id !== r.id; });
+        saveRecords();
+        renderRecords();
+        toast('지웠어요');
+      });
+      end.appendChild(del);
+
+      li.appendChild(t);
+      li.appendChild(main);
+      li.appendChild(end);
+      recList.appendChild(li);
+    });
+    todayTotal.textContent = list.length ? list.length + '블록 ' + total + '분' : '0블록';
+    syncNote.textContent = settings.url
+      ? '캘린더 자동 연동이 켜져 있어요. 저장하면 바로 보내 드려요.'
+      : '설정에서 캘린더를 연결하면 기록이 자동으로 들어가요.';
+    syncNote.classList.toggle('on', !!settings.url);
+  }
+
+  copyBtn.addEventListener('click', function () {
+    var today = todayKey();
+    var list = records.filter(function (r) { return r.date === today; });
+    if (!list.length) { toast('오늘 기록이 아직 없어요'); return; }
+    var total = 0;
+    var lines = [today + ' (' + dayName(today) + ') 스스무 기록'];
+    list.forEach(function (r, i) {
+      total += r.minutes;
+      lines.push((i + 1) + '. ' + r.start + '~' + r.end + ' (' + r.minutes + '분) ' + r.tag + ' | ' + (r.memo || '메모 없음'));
+    });
+    lines.push('합계 ' + list.length + '블록, ' + total + '분');
+    var text = lines.join('\n');
+
+    var done = function (ok) {
+      if (ok) { toast('복사했어요'); say(MSG.copied); }
+      else { toast('복사가 안 됐어요. 길게 눌러 복사해 주세요'); }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }).catch(function () {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        var ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) {}
+        ta.remove();
+        done(ok);
+      });
+    } else {
+      var ta2 = document.createElement('textarea');
+      ta2.value = text;
+      ta2.style.position = 'fixed';
+      ta2.style.opacity = '0';
+      document.body.appendChild(ta2);
+      ta2.select();
+      var ok2 = false;
+      try { ok2 = document.execCommand('copy'); } catch (e) {}
+      ta2.remove();
+      done(ok2);
+    }
+  });
+
+  /* ---------- 캘린더 전송 ---------- */
+  function payloadFor(rec, extra) {
+    var p = {
+      source: 'susumu',
+      id: rec.id,
+      title: '[' + rec.tag + '] ' + (rec.memo || rec.minutes + '분 기록'),
+      tag: rec.tag,
+      memo: rec.memo,
+      date: rec.date,
+      start: isoFromLocal(rec.date, rec.start, false),
+      end: isoFromLocal(rec.date, rec.end, hhmmToMin(rec.end) < hhmmToMin(rec.start)),
+      minutes: rec.minutes,
+      calendarId: settings.calendarId || ''
+    };
+    if (extra) Object.assign(p, extra);
+    return p;
+  }
+
+  function postJson(url, body) {
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(body),
+      redirect: 'follow'
+    });
+  }
+
+  function postRecord(rec) {
+    var url = settings.url;
+    if (!url) return Promise.resolve('local');
+    return postJson(url, payloadFor(rec)).then(function (res) {
+      return res.text().then(function (txt) {
+        var data = null;
+        try { data = JSON.parse(txt); } catch (e) {}
+        if (data && data.ok) return 'synced';
+        if (!data && res.ok) return 'synced';
+        return 'failed';
+      });
+    }).catch(function () {
+      return fetch(url, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payloadFor(rec))
+      }).then(function () { return 'sent'; }).catch(function () { return 'failed'; });
+    });
+  }
+
+  function findRecord(id) {
+    for (var i = 0; i < records.length; i++) if (records[i].id === id) return records[i];
+    return null;
+  }
+
+  function syncRecord(rec) {
+    if (!settings.url) return;
+    rec.sync = 'sending';
+    saveRecords();
+    renderRecords();
+    postRecord(rec).then(function (status) {
+      var fresh = findRecord(rec.id) || rec;
+      fresh.sync = status;
+      saveRecords();
+      renderRecords();
+      if (status === 'synced') { say(MSG.syncOk); toast('캘린더에 넣었어요'); }
+      else if (status === 'sent') { toast('캘린더로 보냈어요. 결과는 확인하지 못했어요'); }
+      else { say(MSG.syncFail); toast('캘린더 전송이 안 됐어요'); }
+    });
+  }
+
+  /* ---------- 설정 ---------- */
+  function openSettings() {
+    setName.value = settings.nickname || '';
+    setSound.checked = !!settings.sound;
+    setUrl.value = settings.url || '';
+    setCal.value = settings.calendarId || '';
+    updateNoti();
+    settingsSheet.hidden = false;
+    document.body.style.overflow = 'hidden';
+    loadGsCode();
+  }
+  function closeSettings() {
+    settingsSheet.hidden = true;
+    document.body.style.overflow = '';
+  }
+  settingsBtn.addEventListener('click', openSettings);
+  $('#soundBtn').addEventListener('click', function () {
+    settings.sound = !settings.sound;
+    store.set(K_SETTINGS, settings);
+    updateSoundBtn();
+    if (settings.sound) chime();
+    toast(settings.sound ? '알림음을 켰어요' : '알림음을 껐어요');
+  });
+  function updateSoundBtn() {
+    soundBtn.classList.toggle('off', !settings.sound);
+    var svg = soundBtn.querySelector('svg');
+    if (svg) svg.classList.toggle('muted', !settings.sound);
+    soundBtn.setAttribute('aria-label', settings.sound ? '알림음 끄기' : '알림음 켜기');
+  }
+
+  saveSetBtn.addEventListener('click', function () {
+    var url = (setUrl.value || '').trim();
+    if (url && !/^https:\/\//.test(url)) {
+      toast('https로 시작하는 주소를 넣어 주세요');
+      return;
+    }
+    settings.url = url;
+    settings.calendarId = (setCal.value || '').trim();
+    settings.sound = !!setSound.checked;
+    settings.nickname = (setName.value || '').replace(/[{}]/g, '').trim().slice(0, 12);
+    store.set(K_SETTINGS, settings);
+    updateSoundBtn();
+    renderRecords();
+    closeSettings();
+    toast(url ? '저장했어요. 이제 기록이 캘린더로 가요' : '저장했어요');
+    if (settings.nickname) say(MSG.nameSaved, {});
+  });
+
+  testUrlBtn.addEventListener('click', function () {
+    var url = (setUrl.value || '').trim();
+    if (!url) { toast('웹 앱 URL을 먼저 넣어 주세요'); return; }
+    testUrlBtn.disabled = true;
+    testUrlBtn.textContent = '확인 중';
+    postJson(url, { test: true, source: 'susumu' }).then(function (res) {
+      return res.text().then(function (txt) {
+        var ok = false;
+        try { ok = !!(JSON.parse(txt) || {}).ok; } catch (e) { ok = res.ok; }
+        toast(ok ? '연결됐어요. 이제 기록이 들어가요' : '응답이 이상해요. 배포 설정을 확인해 주세요');
+      });
+    }).catch(function () {
+      toast('연결하지 못했어요. 액세스를 모든 사용자로 배포했는지 확인해 주세요');
+    }).then(function () {
+      testUrlBtn.disabled = false;
+      testUrlBtn.textContent = '연결 테스트';
+    });
+  });
+
+  var gsLoaded = false;
+  function loadGsCode() {
+    if (gsLoaded) return;
+    gsLoaded = true;
+    fetch('./apps-script/Code.gs').then(function (r) {
+      if (!r.ok) throw new Error('missing');
+      return r.text();
+    }).then(function (t) {
+      gsCode.textContent = t;
+    }).catch(function () {
+      gsLoaded = false;
+      gsCode.textContent = '코드는 이 앱 폴더의 apps-script/Code.gs 파일에 있어요.';
+    });
+  }
+  copyCode.addEventListener('click', function () {
+    var text = gsCode.textContent || '';
+    if (!text || text.indexOf('function doPost') < 0) { toast('코드를 아직 못 불러왔어요'); return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast('코드를 복사했어요'); }).catch(function () { toast('복사가 안 됐어요'); });
+    }
+  });
+
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-close]');
+    if (!t) return;
+    if (!sheet.hidden) closeRecord();
+    if (!settingsSheet.hidden) closeSettings();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (!sheet.hidden) closeRecord();
+    if (!settingsSheet.hidden) closeSettings();
+  });
+
+  /* ---------- 화면 전환 ---------- */
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      persistTimer();
+      return;
+    }
+    if (T.running) {
+      var before = Math.ceil(T.remaining / 1000);
+      tick();
+      var after = Math.ceil(remainMs() / 1000);
+      if (before - after > 120 && T.running) say(MSG.back);
+    }
+  });
+  window.addEventListener('pagehide', persistTimer);
+
+  /* ---------- 응원, 공유, 광고 ---------- */
+  function shareTarget() {
+    var url = CONFIG.shareUrl || (location.origin + location.pathname);
+    return {
+      url: url,
+      tweet: 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(CONFIG.shareText) +
+        '&url=' + encodeURIComponent(url)
+    };
+  }
+  (function setupShare() {
+    var donateBtn = $('#donateBtn');
+    var donateNote = $('#donateNote');
+    var shareBtn = $('#shareBtn');
+    var copyLinkBtn = $('#copyLinkBtn');
+    var openSettingsBtn = $('#openSettingsBtn');
+
+    if (CONFIG.donateUrl) {
+      donateBtn.href = CONFIG.donateUrl;
+      donateBtn.target = '_blank';
+      donateBtn.rel = 'noopener';
+      donateNote.textContent = '응원해 주셔서 고마워요.';
+    } else {
+      donateBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        toast('후원 링크를 준비하고 있어요. 조금만 기다려 주세요.');
+      });
+      donateNote.textContent = '후원 링크를 준비하고 있어요.';
+    }
+
+    shareBtn.addEventListener('click', function () {
+      window.open(shareTarget().tweet, '_blank', 'noopener');
+    });
+
+    copyLinkBtn.addEventListener('click', function () {
+      var url = shareTarget().url;
+      var done = function (ok) { toast(ok ? '주소를 복사했어요' : '복사가 안 됐어요'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(function () { done(true); }).catch(function () { done(false); });
+      } else {
+        done(false);
+      }
+    });
+
+    if (openSettingsBtn) openSettingsBtn.addEventListener('click', openSettings);
+  })();
+
+  function renderAds() {
+    if (!CONFIG.adsenseClient || !CONFIG.adsenseSlot) return;
+    var host = $('#adSlot1');
+    if (!host) return;
+    var ins = document.createElement('ins');
+    ins.className = 'adsbygoogle';
+    ins.style.display = 'block';
+    ins.setAttribute('data-ad-client', CONFIG.adsenseClient);
+    ins.setAttribute('data-ad-slot', CONFIG.adsenseSlot);
+    ins.setAttribute('data-ad-format', 'auto');
+    ins.setAttribute('data-full-width-responsive', 'true');
+    host.appendChild(ins);
+    var script = document.createElement('script');
+    script.async = true;
+    script.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + encodeURIComponent(CONFIG.adsenseClient);
+    script.crossOrigin = 'anonymous';
+    script.onload = function () {
+      try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) {}
+    };
+    document.head.appendChild(script);
+  }
+
+  /* ---------- 시작 ---------- */
+  applySlump();
+  updateSoundBtn();
+  renderRecords();
+  render();
+  updateNoti();
+  renderAds();
+
+  if (T.running) {
+    say('돌아오셨네요. 타이머는 계속 돌고 있어요.');
+  } else if (T.done) {
+    say('자리를 비운 사이 타이머가 끝나 있었어요. 그때 하던 일, 기록해 둘까요?');
+  } else {
+    say(MSG.hello, { n: Math.round(T.duration / 60000) });
+  }
+
+  setInterval(tick, 250);
+
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('./sw.js').catch(function () {});
+    });
+  }
+})();

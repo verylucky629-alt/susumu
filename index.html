@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>스스무</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4ecd8">
+<meta name="description" content="스스로 무언가 해내는 시간. 30분 집중 타이머와 오늘의 한 줄 기록.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="스스무">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="스스무">
+<meta name="twitter:description" content="스스로 무언가 해내는 시간. 30분 집중 타이머와 오늘의 한 줄 기록.">
+<meta property="og:title" content="스스무">
+<meta property="og:description" content="스스로 무언가 해내는 시간. 30분 집중 타이머와 오늘의 한 줄 기록.">
+<meta property="og:type" content="website">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@300;400;700&family=Nanum+Pen+Script&display=swap" rel="stylesheet">
+<link rel="apple-touch-icon" href="./icons/icon-180.png">
+<link rel="icon" type="image/png" href="./icons/icon-192.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="stylesheet" href="./style.css?v=3">
+</head>
+<body>
+<div class="paperGrain" aria-hidden="true"></div>
+
+<header class="top">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">
+      <svg viewBox="0 0 64 64"><path d="M33 13c0-5 5-8 10-7-1 5-4 8-9 8z" fill="#7fa66b"/><rect x="12.5" y="13.5" width="39" height="37" rx="15" fill="#fbf6e6" stroke="#3f5f43" stroke-width="1.6"/><circle cx="26" cy="31" r="2.6" fill="#3b3a30"/><circle cx="38" cy="31" r="2.6" fill="#3b3a30"/><path d="M28 38c2.4 2.2 5.6 2.2 8 0" stroke="#3b3a30" stroke-width="2.2" fill="none" stroke-linecap="round"/><circle cx="20.5" cy="36" r="2.4" fill="#d98a72" opacity=".8"/><circle cx="43.5" cy="36" r="2.4" fill="#d98a72" opacity=".8"/></svg>
+    </span>
+    <h1>스스무</h1>
+    <p>스스로 무언가 해내는 시간</p>
+  </div>
+  <div class="topBtns">
+    <button type="button" class="iconBtn" id="soundBtn" aria-label="알림음 끄기" title="알림음">
+      <svg class="ico" viewBox="0 0 24 24"><path d="M4.5 9.5v5h3l4.5 3.5V6L7.5 9.5h-3z"/><path class="wave" d="M15.5 9c1.3 1.1 1.3 4.9 0 6"/><line class="slash" x1="4" y1="20" x2="20" y2="4"/></svg>
+    </button>
+    <button type="button" class="iconBtn" id="settingsBtn" aria-label="설정" title="설정">
+      <svg class="ico" viewBox="0 0 24 24"><path d="M4 7h9M18.5 7H20M4 17h3M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="9.5" cy="17" r="2.2"/></svg>
+    </button>
+  </div>
+</header>
+
+<main>
+  <section class="coach" id="coach">
+    <div class="avatar" aria-hidden="true">
+      <svg viewBox="0 0 64 64"><path d="M33 13c0-5 5-8 10-7-1 5-4 8-9 8z" fill="#7fa66b"/><rect x="12.5" y="13.5" width="39" height="37" rx="15" fill="#fbf6e6" stroke="#3f5f43" stroke-width="1.6"/><circle cx="26" cy="31" r="2.6" fill="#3b3a30"/><circle cx="38" cy="31" r="2.6" fill="#3b3a30"/><path d="M28 38c2.4 2.2 5.6 2.2 8 0" stroke="#3b3a30" stroke-width="2.2" fill="none" stroke-linecap="round"/><circle cx="20.5" cy="36" r="2.4" fill="#d98a72" opacity=".8"/><circle cx="43.5" cy="36" r="2.4" fill="#d98a72" opacity=".8"/></svg>
+    </div>
+    <div class="coachBody">
+      <div class="bubble" id="bubble">
+        <p id="msg">메이트님, 오늘도 여기 앉아 주셨네요. 30분만 같이 해 볼까요?</p>
+      </div>
+      <div class="bubbleTools">
+        <button type="button" class="toolBtn" id="cheerBtn">한마디 더</button>
+        <button type="button" class="toolBtn slumpBtn" id="slumpBtn" aria-pressed="false">지금 좀 쳐져요</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="timerCard paper" id="timerCard">
+    <span class="modeChip focus" id="modeChip">집중</span>
+    <span class="cycleInfo" id="cycleInfo">30분</span>
+
+    <div class="ringWrap">
+      <svg class="ring" viewBox="0 0 300 300" aria-hidden="true">
+        <circle class="track" cx="150" cy="150" r="132"/>
+        <circle class="prog" id="prog" cx="150" cy="150" r="132"/>
+      </svg>
+      <div class="ringCenter">
+        <div class="time" id="time" aria-label="남은 시간">30:00</div>
+        <div class="hint" id="hint">시작 버튼을 눌러 주세요</div>
+      </div>
+    </div>
+
+    <div class="presets" id="presets" role="group" aria-label="시간 고르기">
+      <button type="button" data-min="45" data-mode="focus">45분</button>
+      <button type="button" data-min="30" data-mode="focus" class="on">30분</button>
+      <button type="button" data-min="20" data-mode="focus">20분</button>
+      <button type="button" data-min="10" data-mode="break">10분 쉼</button>
+    </div>
+
+    <div class="controls">
+      <button type="button" class="primary" id="startBtn">시작</button>
+      <button type="button" class="ghost" id="resetBtn" aria-label="리셋" title="리셋">처음으로</button>
+    </div>
+
+    <p class="slumpNote" id="slumpNote" hidden>오늘은 채우는 게 목표가 아니에요. 하고 싶은 만큼만 해요.</p>
+  </section>
+
+  <section class="records paper" id="records">
+    <div class="secHead">
+      <h2>오늘의 한 줄 기록</h2>
+      <span class="totalChip" id="todayTotal">0블록</span>
+      <button type="button" class="smallBtn" id="addRecordBtn">+ 지금 기록</button>
+    </div>
+
+    <ul class="recList" id="recordList"></ul>
+    <p class="empty" id="emptyRecords">아직 적은 게 없어요. 타이머가 끝나면 제가 물어볼게요.</p>
+
+    <button type="button" class="copyBtn" id="copyBtn">오늘 기록 복사</button>
+    <p class="syncNote" id="syncNote">설정에서 캘린더를 연결하면 기록이 자동으로 들어가요.</p>
+  </section>
+
+  <div class="adSlot" id="adSlot1" aria-hidden="true"></div>
+
+  <details class="backPage" id="backPage">
+    <summary>노트 뒷장 열어보기 <span>가이드 &amp; 설정</span></summary>
+    <div class="backInner">
+      <div class="backTop">
+        <button type="button" class="smallBtn" id="openSettingsBtn">설정 열기</button>
+        <a class="textLink" href="./privacy.html">개인정보 처리방침</a>
+      </div>
+
+      <article class="article" id="guide-how">
+        <h3>스스무 쓰는 법</h3>
+        <p>시간을 고르고 시작을 누르면 돼요. 끝나면 기록 창이 열리고, 태그와 한 줄 메모를 적으면 오늘 기록에 쌓여요. 오늘 기록 복사로 하루 기록을 글로 복사하거나, 설정에서 구글 캘린더를 연결해 자동으로 넣을 수 있어요. 호칭도 설정에서 바꿀 수 있고, 아이폰은 홈 화면에 추가하면 앱처럼 열려요.</p>
+        <p>잠깐 멈추고 싶으면 일시정지를, 처음부터 다시 맞추고 싶으면 처음으로를 누르면 돼요. 화면을 껐다 켜도 남은 시간은 실제 시각으로 다시 계산돼요.</p>
+      </article>
+
+      <article class="article" id="guide-focus">
+        <h3>스스무 30분 집중법</h3>
+        <p>30분은 짧게 느껴지지만 한 가지 일에 집중하기에는 충분히 긴 시간이에요. 사람이 한 가지에 온전히 집중할 수 있는 시간은 보통 20분에서 40분 사이로 알려져 있어요. 그보다 길게 잡으면 중간에 힘이 빠지고, 너무 짧게 잡으면 시작하다 만 느낌만 남아요.</p>
+        <p>시간이 정해져 있으면 시작이 조금 쉬워져요. "끝날 때까지 하자"가 아니라 "이 시간만 하자"가 되니까요. 스스무는 화면을 껐다 켜도 실제 시각을 기준으로 남은 시간을 다시 계산해요. 잠깐 다른 앱을 보고 와도 시간이 밀리지 않아요.</p>
+        <h4>시작이 막막할 때, 10분만 앉는 법</h4>
+        <p>책상에 앉는 것부터 어려운 날이 있어요. 그런 날은 30분을 목표로 잡지 말고 10분만 앉아 보세요. 할 일을 한 문장으로 적고, 필요한 것만 펼치고, 10분이 지나도 계속하고 싶으면 그때 30분으로 늘려요. 10분에서 멈춰도 괜찮아요. 멈춘 자리에서 다시 시작하면 되니까요.</p>
+      </article>
+
+      <article class="article" id="guide-rest">
+        <h3>죄책감 없는 휴식과 합법 명상타임</h3>
+        <p>쉬는 시간에 릴스나 쇼츠를 보면 뇌는 쉬는 게 아니라 계속 자극을 받아요. 짧은 영상은 다음 영상을 계속 찾게 만들고, 10분이 30분으로 늘어나기 쉬워요. 그래서 스스무의 10분 쉼은 화면을 보지 않는 시간으로 잡았어요.</p>
+        <p>누워서 눈을 감고 10분만 있어 보세요. 생각이 떠오르면 "지금 생각했구나" 하고 넘기면 돼요. 아무것도 하지 않는 이 시간을 합법 명상타임이라고 불러요. 아무것도 안 해도 되는, 허락된 시간이에요.</p>
+        <p>물 한 잔, 어깨 돌리기, 창밖 보기. 이 세 가지면 충분해요.</p>
+      </article>
+
+      <article class="article" id="guide-record">
+        <h3>한 줄 기록과 캘린더 연동</h3>
+        <p>기록은 남에게 보여 주려고 쓰는 게 아니에요. 오늘 내가 어디에 시간을 썼는지 나중에 확인하려고 한 줄만 남기는 거예요. 타이머가 끝나면 기록 창이 열리고, 시작과 끝 시각은 자동으로 채워져요.</p>
+        <p>구글 캘린더와 연결하면 기록이 자동으로 일정이 돼요. 설정에서 안내하는 세 단계를 따라 하면 되고, 다른 캘린더에 넣고 싶으면 캘린더 ID를 함께 적어 주세요. 비워 두면 기본 캘린더로 들어가요.</p>
+      </article>
+
+      <article class="article" id="guide-faq">
+        <h3>자주 묻는 질문</h3>
+        <h4>기록이 사라졌어요.</h4>
+        <p>기록은 이 브라우저의 저장 공간에만 남아요. 브라우저 데이터를 지우거나 시크릿 모드에서 사용하면 사라질 수 있어요. 캘린더를 연결해 두면 보낸 기록은 캘린더에 남아요.</p>
+        <h4>캘린더에 일정이 안 생겨요.</h4>
+        <p>Apps Script 배포에서 액세스를 모든 사용자로 했는지, 주소가 /exec로 끝나는지 확인해 주세요. 설정의 연결 테스트로 응답을 확인할 수 있어요.</p>
+        <h4>알림이 오지 않아요.</h4>
+        <p>아이폰은 홈 화면에 추가한 뒤에 알림을 켤 수 있어요. 화면을 보고 있을 때는 알림 대신 알림음과 화면 메시지로 알려 드려요.</p>
+        <h4>회원가입이나 서버가 있나요?</h4>
+        <p>없어요. 스스무는 정적 파일로만 돌아가고, 기록과 설정은 사용하는 기기의 브라우저에만 저장돼요. 만든 사람의 서버로 보내는 정보는 없어요.</p>
+        <h4>개인정보는 어떻게 처리하나요?</h4>
+        <p>회원가입과 서버 저장이 없어요. 설정한 호칭과 기록은 사용하는 브라우저의 localStorage에만 남고, 구글 캘린더를 연결한 경우에만 직접 만든 Apps Script 주소로 기록이 전송돼요. 자세한 내용은 <a href="./privacy.html">개인정보 처리방침</a>에 적어 두었어요.</p>
+        <h4>광고와 쿠키는 어떻게 되나요?</h4>
+        <p>사이트에 광고가 붙는 경우 구글 등 광고 사업자가 쿠키를 사용할 수 있어요. 광고가 붙으면 개인정보 처리방침의 광고 항목을 함께 확인해 주세요.</p>
+      </article>
+
+      <div class="adSlot" id="adSlot2" aria-hidden="true"></div>
+
+      <section class="support" id="support">
+        <h3>개발자 응원하기</h3>
+        <p>스스무는 회원가입도 광고도 없이 쓸 수 있어요. 이 앱이 조금 도움이 됐다면 커피 한 잔으로 응원해 주세요.</p>
+        <a class="supportBtn" id="donateBtn" href="#" rel="noopener">커피 한 잔 사주기</a>
+        <p class="fine" id="donateNote">후원 링크를 준비하고 있어요.</p>
+        <div class="shareRow">
+          <button type="button" class="shareBtn" id="shareBtn">X에 공유하기</button>
+          <button type="button" class="shareBtn" id="copyLinkBtn">링크 복사</button>
+        </div>
+      </section>
+    </div>
+  </details>
+</main>
+
+<footer class="foot">
+  <p>서버 없이 돌아가요. 기록은 이 기기에만 저장돼요.</p>
+  <p><a href="./privacy.html">개인정보 처리방침</a></p>
+</footer>
+
+<!-- 기록 시트 -->
+<div class="sheetWrap" id="sheet" hidden>
+  <div class="sheetBg" data-close="1"></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="grab" aria-hidden="true"></div>
+    <h3 id="sheetTitle">방금 그 시간, 뭐 하셨어요?</h3>
+    <div class="timeRow">
+      <label><span>시작</span><input type="time" id="recStart"></label>
+      <span class="tilde">~</span>
+      <label><span>끝</span><input type="time" id="recEnd"></label>
+      <span class="mins" id="recMins">30분</span>
+    </div>
+    <div class="tags" id="tagRow" role="group" aria-label="태그"></div>
+    <input type="text" id="recMemo" maxlength="80" placeholder="한 줄 메모 (예: 보고서 첫 문단 쓰기)" autocomplete="off">
+    <div class="sheetBtns">
+      <button type="button" class="ghost" data-close="1">나중에</button>
+      <button type="button" class="primary" id="saveRecBtn">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- 설정 시트 -->
+<div class="sheetWrap" id="settings" hidden>
+  <div class="sheetBg" data-close="1"></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="grab" aria-hidden="true"></div>
+    <button type="button" class="sheetClose" data-close="1">닫기</button>
+    <h3 id="settingsTitle">설정</h3>
+
+    <label class="field first">
+      <span>호칭</span>
+      <input type="text" id="setName" maxlength="12" placeholder="메이트님" autocomplete="off">
+      <small>응원 메시지에서 이렇게 불러요. 비워 두면 메이트님이라고 불러요.</small>
+    </label>
+
+    <div class="setRow">
+      <div><strong>알림음</strong><small>끝날 때 부드럽게 울려요</small></div>
+      <label class="switch"><input type="checkbox" id="setSound" checked><span></span></label>
+    </div>
+
+    <div class="setRow">
+      <div><strong>브라우저 알림</strong><small id="notiState">화면을 보고 있지 않을 때 알려드려요</small></div>
+      <button type="button" class="smallBtn" id="notiBtn">허용</button>
+    </div>
+
+    <label class="field">
+      <span>Google Apps Script 웹 앱 URL (선택)</span>
+      <input type="url" id="setUrl" inputmode="url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" spellcheck="false">
+    </label>
+    <label class="field">
+      <span>캘린더 ID (선택)</span>
+      <input type="text" id="setCal" placeholder="비우면 기본 캘린더" autocomplete="off" spellcheck="false">
+    </label>
+    <div class="setBtns">
+      <button type="button" class="ghost" id="testUrlBtn">연결 테스트</button>
+      <button type="button" class="primary" id="saveSetBtn">저장</button>
+    </div>
+
+    <details class="guide">
+      <summary>구글 캘린더 자동 연동 준비 (3단계)</summary>
+      <ol>
+        <li><a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com</a>에서 새 프로젝트를 열고, 아래 코드를 통째로 붙여 넣은 뒤 저장해요.</li>
+        <li>오른쪽 위 <strong>배포</strong>에서 <strong>새 배포</strong>를 누르고, 유형은 <strong>웹 앱</strong>, 실행은 <strong>나</strong>, 액세스는 <strong>모든 사용자</strong>로 배포해요. 나오는 <strong>웹 앱 URL</strong>을 복사해요.</li>
+        <li>그 URL을 위 칸에 붙여 넣고 저장해요. 다른 캘린더에 넣고 싶으면 그 캘린더 ID도 함께 적어 주세요.</li>
+      </ol>
+      <div class="codeHead">
+        <span>Apps Script 코드</span>
+        <button type="button" class="smallBtn" id="copyCode">코드 복사</button>
+      </div>
+      <pre id="gsCode">코드를 불러오는 중이에요.</pre>
+      <p class="fine">캘린더 ID는 구글 캘린더 설정에서 그 캘린더를 눌러 맨 아래에서 복사할 수 있어요. 기본 캘린더면 비워 두세요.</p>
+    </details>
+
+    <p class="fine">이 앱은 서버 없이 브라우저에서만 돌아가요. 설정과 기록은 이 기기에만 저장돼요.</p>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="srOnly" id="live" aria-live="polite"></div>
+
+<script src="./app.js?v=3"></script>
+</body>
+</html>
