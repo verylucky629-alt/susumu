@@ -58,7 +58,8 @@ a{color:var(--green);text-underline-offset:2px}
 }
 .brand{display:flex;flex-direction:column;align-items:center;text-align:center}
 .logo{width:46px;height:46px;transform:rotate(-3deg);margin-bottom:-2px}
-.logo svg{width:100%;height:100%;display:block}
+.logo svg,.logo img{width:100%;height:100%;display:block}
+.logo img{object-fit:contain}
 .brand h1{font-family:var(--hand);font-weight:700;font-size:35px;letter-spacing:.4px;line-height:1.05}
 .brand p{font-family:var(--pen);font-size:17px;color:var(--ink2);margin-top:2px;letter-spacing:.2px}
 .topBtns{position:absolute;right:12px;top:12px;display:flex;gap:2px}
@@ -78,10 +79,11 @@ main{position:relative;z-index:1}
 }
 .avatar{
   width:42px;height:42px;margin-top:12px;transform:rotate(-5deg);
-  background:radial-gradient(circle,#e6edd4 62%,transparent 64%);
+  background:radial-gradient(circle,#eaf0da 60%,transparent 63%);
   border-radius:50%;
 }
-.avatar svg{width:100%;height:100%;display:block}
+.avatar svg,.avatar img{width:100%;height:100%;display:block}
+.avatar img{object-fit:contain}
 .bubble{
   position:relative;background:var(--paper2);
   border:1px solid var(--line);
