@@ -1,16 +1,16 @@
-var CACHE = 'susumu-v8';
+var CACHE = 'susumu-v9';
 var ASSETS = [
   './',
   './index.html',
-  './style.css?v=8',
-  './app.js?v=8',
+  './style.css?v=9',
+  './app.js?v=9',
   './manifest.webmanifest',
-  './icons/turtle.svg?v=8',
-  './icons/turtle.png?v=8',
-  './icons/icon-180.png?v=8',
-  './icons/icon-192.png?v=8',
-  './icons/icon-512.png?v=8',
-  './icons/icon-1024.png?v=8',
+  './icons/turtle.svg?v=9',
+  './icons/turtle.png?v=9',
+  './icons/icon-180.png?v=9',
+  './icons/icon-192.png?v=9',
+  './icons/icon-512.png?v=9',
+  './icons/icon-1024.png?v=9',
   './apps-script/Code.gs',
   './privacy.html'
 ];
