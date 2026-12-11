@@ -46,13 +46,16 @@ https://<계정>.github.io/<저장소>/ 주소로 열립니다.
 
 애드센스는 ads.txt를 도메인 루트에 두어야 해요. GitHub Pages의 프로젝트 주소(계정.github.io/저장소)에서는 루트에 파일을 둘 수 없으니, 수익화를 본격적으로 할 때는 계정 사이트(계정.github.io)나 커스텀 도메인을 쓰는 편이 안전해요.
 
-## 구글 캘린더 자동 연동
+## 구글 캘린더 양방향 연동
 
-1. [script.google.com](https://script.google.com/home/projects/create)에서 새 프로젝트를 열고 `apps-script/Code.gs` 내용을 통째로 붙여 넣고 저장해요.
+1. [script.google.com](https://script.google.com/home/projects/create)에서 새 프로젝트를 열고 `apps-script/Code.gs` 내용을 통째로 붙여 넣고 저장해요. 코드 맨 위 `CALENDAR_NAME`에 쓸 캘린더 이름(기본값 `로또: system`)을 적으면 그 캘린더로 기록이 오가요.
 2. 배포에서 새 배포를 누르고, 유형 웹 앱, 실행 나, 액세스 모든 사용자로 배포해요. 나온 웹 앱 URL을 복사해요.
 3. 스스무 설정에 그 URL을 붙여 넣고 저장해요. 연결 테스트로 확인할 수 있어요.
+4. 설정의 내 동기화 링크를 복사해 아이패드나 맥에서 열면, 주소를 다시 넣지 않아도 같은 캘린더로 연결돼요.
 
-다른 캘린더에 넣고 싶으면 그 캘린더 설정 맨 아래의 캘린더 ID를 설정에 적어요. 비워 두면 기본 캘린더로 들어가요.
+연결되면 앱은 기록을 저장할 때 `doPost`로 캘린더에 일정을 넣고, 열 때 `doGet`으로 그 날짜의 일정을 읽어 와 오늘 기록에 합쳐요. 시작·종료 시각과 제목이 같은 일정은 한 번만 보여요.
+
+다른 캘린더를 쓰고 싶으면 설정의 캘린더 ID 칸에 그 캘린더 ID나 이름을 적어요. 비워 두면 코드 안의 `CALENDAR_NAME`, 그것도 없으면 기본 캘린더를 써요. 코드를 고친 뒤에는 배포에서 새 버전으로 다시 배포해야 반영돼요.
 
 ## 파일
 
@@ -64,7 +67,7 @@ app.js                  타이머, 응원 메시지, 기록, 캘린더 전송
 manifest.webmanifest    홈 화면 앱 설정
 sw.js                   오프라인용 캐시
 icons/                  홈 화면 아이콘
-apps-script/Code.gs     구글 캘린더에 기록을 넣는 Apps Script 코드
+apps-script/Code.gs     구글 캘린더와 기록을 주고받는 Apps Script 코드
 ```
 
 ## 개인정보

@@ -25,7 +25,7 @@
 <link rel="icon" type="image/svg+xml" href="./icons/turtle.svg">
 <link rel="icon" type="image/png" href="./icons/icon-192.png">
 <link rel="manifest" href="./manifest.webmanifest">
-<link rel="stylesheet" href="./style.css?v=3">
+<link rel="stylesheet" href="./style.css?v=4">
 </head>
 <body>
 <div class="paperGrain" aria-hidden="true"></div>
@@ -154,6 +154,10 @@
 
     <button type="button" class="copyBtn" id="copyBtn">오늘 기록 복사</button>
     <p class="syncNote" id="syncNote">설정에서 캘린더를 연결하면 기록이 자동으로 들어가요.</p>
+    <div class="syncRow" id="syncRow" hidden>
+      <button type="button" class="smallBtn" id="syncNowBtn">캘린더에서 새로고침</button>
+      <span class="syncState" id="syncState">아직 확인 전이에요</span>
+    </div>
   </section>
 
   <div class="adSlot" id="adSlot1" aria-hidden="true"></div>
@@ -190,7 +194,8 @@
       <article class="article" id="guide-record">
         <h3>한 줄 기록과 캘린더 연동</h3>
         <p>기록은 남에게 보여 주려고 쓰는 게 아니에요. 오늘 내가 어디에 시간을 썼는지 나중에 확인하려고 한 줄만 남기는 거예요. 타이머가 끝나면 기록 창이 열리고, 시작과 끝 시각은 자동으로 채워져요.</p>
-        <p>구글 캘린더와 연결하면 기록이 자동으로 일정이 돼요. 설정에서 안내하는 세 단계를 따라 하면 되고, 다른 캘린더에 넣고 싶으면 캘린더 ID를 함께 적어 주세요. 비워 두면 기본 캘린더로 들어가요.</p>
+        <p>구글 캘린더와 연결하면 기록이 자동으로 일정이 돼요. 반대로 그 캘린더에 있는 오늘 일정도 앱의 오늘 기록으로 같이 보여요. 설정에서 안내하는 네 단계를 따라 하면 되고, 다른 캘린더에 넣고 싶으면 캘린더 ID나 이름을 함께 적어 주세요. 비워 두면 Apps Script 안의 CALENDAR_NAME을 써요.</p>
+        <p>설정의 내 동기화 링크를 복사해 아이패드나 맥에서 열면, 주소를 다시 넣지 않아도 같은 캘린더로 연결돼요.</p>
       </article>
 
       <article class="article" id="guide-faq">
@@ -198,7 +203,9 @@
         <h4>기록이 사라졌어요.</h4>
         <p>기록은 이 브라우저의 저장 공간에만 남아요. 브라우저 데이터를 지우거나 시크릿 모드에서 사용하면 사라질 수 있어요. 캘린더를 연결해 두면 보낸 기록은 캘린더에 남아요.</p>
         <h4>캘린더에 일정이 안 생겨요.</h4>
-        <p>Apps Script 배포에서 액세스를 모든 사용자로 했는지, 주소가 /exec로 끝나는지 확인해 주세요. 설정의 연결 테스트로 응답을 확인할 수 있어요.</p>
+        <p>Apps Script 배포에서 액세스를 모든 사용자로 했는지, 주소가 /exec로 끝나는지 확인해 주세요. 코드를 고쳤다면 배포에서 새 버전으로 다시 배포해야 반영돼요. 설정의 연결 테스트로 응답을 확인할 수 있어요.</p>
+        <h4>캘린더에 있는 일정이 앱에 안 보여요.</h4>
+        <p>기록은 오늘 날짜 것만 가져와요. 설정에서 연결한 뒤 기록 카드의 캘린더에서 새로고침을 눌러 보세요. 그래도 비어 있으면 스크립트의 CALENDAR_NAME이 실제 캘린더 이름과 같은지 확인해 주세요.</p>
         <h4>알림이 오지 않아요.</h4>
         <p>아이폰은 홈 화면에 추가한 뒤에 알림을 켤 수 있어요. 화면을 보고 있을 때는 알림 대신 알림음과 화면 메시지로 알려 드려요.</p>
         <h4>회원가입이나 서버가 있나요?</h4>
@@ -280,27 +287,37 @@
       <input type="url" id="setUrl" inputmode="url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" spellcheck="false">
     </label>
     <label class="field">
-      <span>캘린더 ID (선택)</span>
-      <input type="text" id="setCal" placeholder="비우면 기본 캘린더" autocomplete="off" spellcheck="false">
+      <span>캘린더 ID 또는 이름 (선택)</span>
+      <input type="text" id="setCal" placeholder="비우면 스크립트의 CALENDAR_NAME" autocomplete="off" spellcheck="false">
+      <small>예: 로또: system. 비워 두면 Apps Script 안의 CALENDAR_NAME에 적은 캘린더를 써요.</small>
     </label>
+
+    <div class="field" id="syncLinkBox" hidden>
+      <span>내 동기화 링크</span>
+      <input type="text" id="setSyncLink" readonly>
+      <button type="button" class="copyLinkBtn" id="copySyncLink">내 동기화 링크 복사</button>
+      <small>이 링크를 아이패드나 맥에서 열면 같은 캘린더로 바로 연결돼요. 링크 안에 내 웹 앱 주소가 들어 있으니 아무에게나 보내지는 마세요.</small>
+    </div>
+
     <div class="setBtns">
       <button type="button" class="ghost" id="testUrlBtn">연결 테스트</button>
       <button type="button" class="primary" id="saveSetBtn">저장</button>
     </div>
 
     <details class="guide">
-      <summary>구글 캘린더 자동 연동 준비 (3단계)</summary>
+      <summary>구글 캘린더 양방향 연동 준비 (4단계)</summary>
       <ol>
-        <li><a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com</a>에서 새 프로젝트를 열고, 아래 코드를 통째로 붙여 넣은 뒤 저장해요.</li>
+        <li><a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com</a>에서 새 프로젝트를 열고, 아래 코드를 통째로 붙여 넣은 뒤 저장해요. 코드 맨 위 <strong>CALENDAR_NAME</strong>에 쓸 캘린더 이름(예: 로또: system)을 적으면 그 캘린더로 기록이 오가요.</li>
         <li>오른쪽 위 <strong>배포</strong>에서 <strong>새 배포</strong>를 누르고, 유형은 <strong>웹 앱</strong>, 실행은 <strong>나</strong>, 액세스는 <strong>모든 사용자</strong>로 배포해요. 나오는 <strong>웹 앱 URL</strong>을 복사해요.</li>
-        <li>그 URL을 위 칸에 붙여 넣고 저장해요. 다른 캘린더에 넣고 싶으면 그 캘린더 ID도 함께 적어 주세요.</li>
+        <li>그 URL을 위 칸에 붙여 넣고 저장해요. 연결 테스트로 응답을 확인할 수 있어요. 이때부터 앱이 그 캘린더의 오늘 일정을 읽어 오고, 새 기록을 일정으로 넣어요.</li>
+        <li><strong>내 동기화 링크 복사</strong>를 눌러 아이패드나 맥에서 그 링크를 열면, 주소를 다시 넣지 않아도 같은 캘린더로 연결돼요.</li>
       </ol>
       <div class="codeHead">
         <span>Apps Script 코드</span>
         <button type="button" class="smallBtn" id="copyCode">코드 복사</button>
       </div>
       <pre id="gsCode">코드를 불러오는 중이에요.</pre>
-      <p class="fine">캘린더 ID는 구글 캘린더 설정에서 그 캘린더를 눌러 맨 아래에서 복사할 수 있어요. 기본 캘린더면 비워 두세요.</p>
+      <p class="fine">캘린더 ID는 구글 캘린더 설정에서 그 캘린더를 눌러 맨 아래에서 복사할 수 있어요. 비워 두면 코드 안의 CALENDAR_NAME, 그것도 없으면 기본 캘린더를 써요.</p>
     </details>
 
     <p class="fine">이 앱은 서버 없이 브라우저에서만 돌아가요. 설정과 기록은 이 기기에만 저장돼요.</p>
@@ -310,6 +327,6 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="srOnly" id="live" aria-live="polite"></div>
 
-<script src="./app.js?v=3"></script>
+<script src="./app.js?v=4"></script>
 </body>
 </html>

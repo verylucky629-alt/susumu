@@ -231,6 +231,11 @@ main{position:relative;z-index:1}
 }
 .syncNote{font-size:12px;color:var(--ink3);text-align:center;margin-top:8px;line-height:1.45}
 .syncNote.on{color:var(--green)}
+.syncRow{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:6px}
+.syncRow .smallBtn{margin-left:0}
+.syncState{font-size:11.5px;color:var(--ink3);text-align:center}
+.syncState.ok{color:var(--green)}
+.syncState.fail{color:var(--red)}
 
 /* back page */
 .backPage{
@@ -346,6 +351,12 @@ main{position:relative;z-index:1}
 .field > span{display:block;font-size:12px;font-weight:700;color:var(--ink2);margin-bottom:5px}
 .field small{display:block;font-size:11.5px;color:var(--ink3);margin-top:4px;line-height:1.45}
 .field input{width:100%;height:48px;padding:0 12px;border-radius:9px;background:var(--paper3);border:1px solid var(--line);font-size:16px}
+.field input[readonly]{font-size:12.5px;color:var(--ink2);background:var(--paper2)}
+.copyLinkBtn{
+  width:100%;margin-top:8px;min-height:42px;
+  font-family:var(--hand);font-size:14px;color:var(--green);
+  border:1px dashed var(--line);border-radius:9px;background:transparent;
+}
 .setBtns{display:flex;gap:8px;margin-top:14px}
 .setBtns .ghost,.setBtns .primary{min-height:48px}
 .setBtns .primary{font-size:17px}

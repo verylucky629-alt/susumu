@@ -293,6 +293,9 @@
   var addRecordBtn = $('#addRecordBtn');
   var copyBtn = $('#copyBtn');
   var syncNote = $('#syncNote');
+  var syncRow = $('#syncRow');
+  var syncState = $('#syncState');
+  var syncNowBtn = $('#syncNowBtn');
 
   var sheet = $('#sheet');
   var recStart = $('#recStart');
@@ -313,6 +316,9 @@
   var saveSetBtn = $('#saveSetBtn');
   var gsCode = $('#gsCode');
   var copyCode = $('#copyCode');
+  var setSyncLink = $('#setSyncLink');
+  var copySyncLink = $('#copySyncLink');
+  var syncLinkBox = $('#syncLinkBox');
 
   /* ---------- 말하기 ---------- */
   var typeTimer = null;
@@ -858,10 +864,11 @@
       del.className = 'del';
       del.textContent = '삭제';
       del.addEventListener('click', function () {
+        var onCalendar = !!r.eventId || r.source === 'calendar';
         records = records.filter(function (x) { return x.id !== r.id; });
         saveRecords();
         renderRecords();
-        toast('지웠어요');
+        toast(onCalendar ? '이 기기에서만 지웠어요. 캘린더 일정은 그대로예요' : '지웠어요');
       });
       end.appendChild(del);
 
@@ -872,9 +879,30 @@
     });
     todayTotal.textContent = list.length ? list.length + '블록 ' + total + '분' : '0블록';
     syncNote.textContent = settings.url
-      ? '캘린더 자동 연동이 켜져 있어요. 저장하면 바로 보내 드려요.'
+      ? '캘린더와 연결돼 있어요. 저장하면 바로 보내고, 열 때 오늘 기록을 가져와요.'
       : '설정에서 캘린더를 연결하면 기록이 자동으로 들어가요.';
     syncNote.classList.toggle('on', !!settings.url);
+    if (syncRow) syncRow.hidden = !settings.url;
+  }
+
+  function copyText(text, done) {
+    var fallback = function () {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      ta.remove();
+      done(ok);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }).catch(fallback);
+    } else {
+      fallback();
+    }
   }
 
   copyBtn.addEventListener('click', function () {
@@ -890,43 +918,22 @@
     lines.push('합계 ' + list.length + '블록, ' + total + '분');
     var text = lines.join('\n');
 
-    var done = function (ok) {
+    copyText(text, function (ok) {
       if (ok) { toast('복사했어요'); say(MSG.copied); }
       else { toast('복사가 안 됐어요. 길게 눌러 복사해 주세요'); }
-    };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(function () { done(true); }).catch(function () {
-        var ta = document.createElement('textarea');
-        ta.value = text;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        var ok = false;
-        try { ok = document.execCommand('copy'); } catch (e) {}
-        ta.remove();
-        done(ok);
-      });
-    } else {
-      var ta2 = document.createElement('textarea');
-      ta2.value = text;
-      ta2.style.position = 'fixed';
-      ta2.style.opacity = '0';
-      document.body.appendChild(ta2);
-      ta2.select();
-      var ok2 = false;
-      try { ok2 = document.execCommand('copy'); } catch (e) {}
-      ta2.remove();
-      done(ok2);
-    }
+    });
   });
 
   /* ---------- 캘린더 전송 ---------- */
+  function recordTitle(rec) {
+    return '[' + rec.tag + '] ' + (rec.memo || rec.minutes + '분 기록');
+  }
+
   function payloadFor(rec, extra) {
     var p = {
       source: 'susumu',
       id: rec.id,
-      title: '[' + rec.tag + '] ' + (rec.memo || rec.minutes + '분 기록'),
+      title: recordTitle(rec),
       tag: rec.tag,
       memo: rec.memo,
       date: rec.date,
@@ -950,14 +957,14 @@
 
   function postRecord(rec) {
     var url = settings.url;
-    if (!url) return Promise.resolve('local');
+    if (!url) return Promise.resolve({ status: 'local' });
     return postJson(url, payloadFor(rec)).then(function (res) {
       return res.text().then(function (txt) {
         var data = null;
         try { data = JSON.parse(txt); } catch (e) {}
-        if (data && data.ok) return 'synced';
-        if (!data && res.ok) return 'synced';
-        return 'failed';
+        if (data && data.ok) return { status: 'synced', eventId: data.eventId || '' };
+        if (!data && res.ok) return { status: 'synced', eventId: '' };
+        return { status: 'failed', error: (data && data.error) || '' };
       });
     }).catch(function () {
       return fetch(url, {
@@ -965,7 +972,7 @@
         mode: 'no-cors',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify(payloadFor(rec))
-      }).then(function () { return 'sent'; }).catch(function () { return 'failed'; });
+      }).then(function () { return { status: 'sent' }; }).catch(function () { return { status: 'failed' }; });
     });
   }
 
@@ -979,14 +986,211 @@
     rec.sync = 'sending';
     saveRecords();
     renderRecords();
-    postRecord(rec).then(function (status) {
+    postRecord(rec).then(function (result) {
       var fresh = findRecord(rec.id) || rec;
-      fresh.sync = status;
+      fresh.sync = result.status;
+      if (result.eventId) fresh.eventId = result.eventId;
       saveRecords();
       renderRecords();
-      if (status === 'synced') { say(MSG.syncOk); toast('캘린더에 넣었어요'); }
-      else if (status === 'sent') { toast('캘린더로 보냈어요. 결과는 확인하지 못했어요'); }
+      if (result.status === 'synced') { say(MSG.syncOk); toast('캘린더에 넣었어요'); }
+      else if (result.status === 'sent') { toast('캘린더로 보냈어요. 결과는 확인하지 못했어요'); }
       else { say(MSG.syncFail); toast('캘린더 전송이 안 됐어요'); }
+    });
+  }
+
+  /* ---------- 캘린더에서 가져오기 ---------- */
+  var pulling = false;
+  var lastPullAt = 0;
+
+  function setSyncState(text, tone) {
+    if (!syncState) return;
+    syncState.textContent = text;
+    syncState.className = 'syncState' + (tone ? ' ' + tone : '');
+  }
+
+  function parseJsonSafe(text) {
+    try {
+      var data = JSON.parse(text);
+      if (data && typeof data === 'object') return data;
+    } catch (e) {}
+    return { ok: false, error: '응답을 읽지 못했어요' };
+  }
+
+  function fetchTodayItems() {
+    var date = todayKey();
+    var getUrl = settings.url + (settings.url.indexOf('?') >= 0 ? '&' : '?') +
+      'date=' + encodeURIComponent(date) + '&t=' + Date.now();
+    if (settings.calendarId) getUrl += '&calendarId=' + encodeURIComponent(settings.calendarId);
+
+    return fetch(getUrl, { method: 'GET', redirect: 'follow', cache: 'no-store' })
+      .then(function (res) {
+        return res.text().then(function (t) { return parseJsonSafe(t); });
+      })
+      .catch(function () {
+        // 브라우저에서 GET이 막힐 때를 위한 길이에요. 스크립트가 같은 내용을 POST로도 돌려줘요.
+        return postJson(settings.url, {
+          action: 'list',
+          source: 'susumu',
+          date: date,
+          calendarId: settings.calendarId || ''
+        }).then(function (res) {
+          return res.text().then(function (t) { return parseJsonSafe(t); });
+        });
+      });
+  }
+
+  function mergeCalendarItems(items) {
+    var today = todayKey();
+    var added = 0, linked = 0;
+
+    (items || []).forEach(function (it) {
+      if (!it || !it.start) return;
+      var s = new Date(it.start);
+      var e = it.end ? new Date(it.end) : new Date(s.getTime());
+      if (isNaN(s.getTime()) || isNaN(e.getTime())) return;
+
+      var start = hhmm(s.getTime());
+      var end = hhmm(e.getTime());
+      var minutes = Number(it.minutes) || Math.round((e.getTime() - s.getTime()) / 60000);
+      if (!minutes || minutes <= 0 || minutes > 24 * 60) return;
+
+      var title = String(it.title || '').trim();
+      var tag = String(it.tag || '').trim() || '일정';
+      var memo = String(it.note != null ? it.note : title).trim();
+      var eventId = String(it.id || '');
+
+      var same = null;
+      for (var i = 0; i < records.length; i++) {
+        var r = records[i];
+        if (r.date !== today) continue;
+        if (eventId && r.eventId && r.eventId === eventId) { same = r; break; }
+        if (r.start === start && r.end === end && recordTitle(r) === title) { same = r; break; }
+      }
+
+      if (same) {
+        var dirty = false;
+        if (same.sync !== 'synced') { same.sync = 'synced'; dirty = true; }
+        if (eventId && same.eventId !== eventId) { same.eventId = eventId; dirty = true; }
+        if (dirty) linked++;
+        return;
+      }
+
+      records.push({
+        id: 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        date: today,
+        start: start,
+        end: end,
+        minutes: minutes,
+        tag: tag,
+        memo: memo,
+        createdAt: Date.now(),
+        sync: 'synced',
+        source: 'calendar',
+        eventId: eventId
+      });
+      added++;
+    });
+
+    if (added || linked) {
+      sortRecords();
+      saveRecords();
+      renderRecords();
+    }
+    return { added: added, linked: linked };
+  }
+
+  function pullFromCalendar(opts) {
+    opts = opts || {};
+    if (!settings.url) {
+      if (!opts.silent) toast('설정에서 캘린더를 먼저 연결해 주세요');
+      return Promise.resolve(null);
+    }
+    if (pulling) return Promise.resolve(null);
+    pulling = true;
+    if (syncNowBtn) syncNowBtn.disabled = true;
+
+    return fetchTodayItems().then(function (data) {
+      if (!data || !data.ok) {
+        setSyncState('못 가져왔어요. 설정의 주소를 확인해 주세요', 'fail');
+        if (!opts.silent) toast('캘린더에서 못 가져왔어요');
+        return null;
+      }
+      var result = mergeCalendarItems(data.items);
+      lastPullAt = Date.now();
+      var stamp = hhmm(lastPullAt);
+      if (result.added) {
+        setSyncState('오늘 ' + stamp + ' 기준, 캘린더에서 ' + result.added + '개 더 가져왔어요', 'ok');
+        toast('캘린더에서 ' + result.added + '개 가져왔어요');
+        if (opts.say) say('캘린더에 있던 오늘 기록도 같이 모아 봤어요.');
+      } else {
+        setSyncState('오늘 ' + stamp + ' 기준으로 캘린더와 맞췄어요', 'ok');
+        if (!opts.silent) toast('캘린더와 맞췄어요');
+      }
+      return result;
+    }).catch(function () {
+      setSyncState('못 가져왔어요. 설정의 주소를 확인해 주세요', 'fail');
+      if (!opts.silent) toast('캘린더에 연결하지 못했어요');
+      return null;
+    }).then(function (result) {
+      pulling = false;
+      if (syncNowBtn) syncNowBtn.disabled = false;
+      return result;
+    });
+  }
+
+  if (syncNowBtn) {
+    syncNowBtn.addEventListener('click', function () {
+      pullFromCalendar({ say: true });
+    });
+  }
+
+  /* ---------- 기기 간 연결 링크 ---------- */
+  function baseUrl() {
+    return location.origin + location.pathname.replace(/index\.html$/, '');
+  }
+
+  function currentSyncLink() {
+    if (!settings.url) return '';
+    var link = baseUrl() + '?sync=' + encodeURIComponent(settings.url);
+    if (settings.calendarId) link += '&cal=' + encodeURIComponent(settings.calendarId);
+    return link;
+  }
+
+  function refreshSyncLink() {
+    var link = currentSyncLink();
+    if (syncLinkBox) syncLinkBox.hidden = !link;
+    if (setSyncLink && setSyncLink.value !== link) setSyncLink.value = link;
+  }
+
+  function applySyncParam() {
+    var search = window.location.search || '';
+    if (search.indexOf('sync=') < 0) return false;
+    var params = null;
+    try { params = new URLSearchParams(search); } catch (e) { return false; }
+    var url = (params.get('sync') || '').trim();
+    if (!url) return false;
+    if (!/^https:\/\//i.test(url)) {
+      toast('동기화 링크의 주소를 확인해 주세요');
+      return false;
+    }
+    settings.url = url;
+    var cal = (params.get('cal') || '').trim();
+    if (cal) settings.calendarId = cal;
+    store.set(K_SETTINGS, settings);
+    try { history.replaceState(null, '', baseUrl() + location.hash); } catch (e) {}
+    renderRecords();
+    refreshSyncLink();
+    toast('이 기기를 캘린더와 연결했어요');
+    return true;
+  }
+
+  if (copySyncLink) {
+    copySyncLink.addEventListener('click', function () {
+      var link = currentSyncLink();
+      if (!link) { toast('먼저 웹 앱 URL을 저장해 주세요'); return; }
+      copyText(link, function (ok) {
+        toast(ok ? '동기화 링크를 복사했어요' : '복사가 안 됐어요. 칸을 길게 눌러 복사해 주세요');
+      });
     });
   }
 
@@ -997,6 +1201,7 @@
     setUrl.value = settings.url || '';
     setCal.value = settings.calendarId || '';
     updateNoti();
+    refreshSyncLink();
     settingsSheet.hidden = false;
     document.body.style.overflow = 'hidden';
     loadGsCode();
@@ -1033,9 +1238,11 @@
     store.set(K_SETTINGS, settings);
     updateSoundBtn();
     renderRecords();
+    refreshSyncLink();
     closeSettings();
-    toast(url ? '저장했어요. 이제 기록이 캘린더로 가요' : '저장했어요');
+    toast(url ? '저장했어요. 이제 기록이 캘린더와 오가요' : '저장했어요');
     if (settings.nickname) say(MSG.nameSaved, {});
+    if (url) pullFromCalendar({ silent: true });
   });
 
   testUrlBtn.addEventListener('click', function () {
@@ -1061,7 +1268,7 @@
   function loadGsCode() {
     if (gsLoaded) return;
     gsLoaded = true;
-    fetch('./apps-script/Code.gs').then(function (r) {
+    fetch('./apps-script/Code.gs?v=4').then(function (r) {
       if (!r.ok) throw new Error('missing');
       return r.text();
     }).then(function (t) {
@@ -1102,6 +1309,9 @@
       tick();
       var after = Math.ceil(remainMs() / 1000);
       if (before - after > 120 && T.running) say(MSG.back);
+    }
+    if (settings.url && Date.now() - lastPullAt > 5 * 60 * 1000) {
+      pullFromCalendar({ silent: true });
     }
   });
   window.addEventListener('pagehide', persistTimer);
@@ -1177,17 +1387,26 @@
   /* ---------- 시작 ---------- */
   applySlump();
   updateSoundBtn();
+  var justLinked = applySyncParam();
   renderRecords();
   render();
   updateNoti();
   renderAds();
+  refreshSyncLink();
 
-  if (T.running) {
+  if (justLinked) {
+    say('캘린더와 연결됐어요. 이제 기록이 양방향으로 오가요.');
+  } else if (T.running) {
     say('돌아오셨네요. 타이머는 계속 돌고 있어요.');
   } else if (T.done) {
     say('자리를 비운 사이 타이머가 끝나 있었어요. 그때 하던 일, 기록해 둘까요?');
   } else {
     say(MSG.hello, { n: Math.round(T.duration / 60000) });
+  }
+
+  if (settings.url) {
+    setSyncState('캘린더에서 오늘 기록을 불러오는 중');
+    pullFromCalendar({ silent: true });
   }
 
   setInterval(tick, 250);
