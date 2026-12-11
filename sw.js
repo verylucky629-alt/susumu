@@ -1,10 +1,11 @@
-var CACHE = 'susumu-v2';
+var CACHE = 'susumu-v3';
 var ASSETS = [
   './',
   './index.html',
   './style.css?v=3',
   './app.js?v=3',
   './manifest.webmanifest',
+  './icons/turtle.svg',
   './icons/icon-180.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
