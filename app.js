@@ -440,7 +440,7 @@
     try {
       new Notification('스스무', {
         body: text,
-        icon: './icons/icon-192.png?v=6',
+        icon: './icons/icon-192.png?v=7',
         tag: 'lotto-complete',
         silent: true
       });
