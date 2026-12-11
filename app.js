@@ -1108,7 +1108,7 @@
 
   /* ---------- 응원, 공유, 광고 ---------- */
   function shareTarget() {
-    var url = CONFIG.shareUrl || (location.origin + location.pathname);
+    var url = CONFIG.shareUrl || (location.origin + location.pathname.replace(/index\.html$/, ''));
     return {
       url: url,
       tweet: 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(CONFIG.shareText) +
