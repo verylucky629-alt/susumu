@@ -1268,7 +1268,7 @@
   function loadGsCode() {
     if (gsLoaded) return;
     gsLoaded = true;
-    fetch('./apps-script/Code.gs?v=4').then(function (r) {
+    fetch('./apps-script/Code.gs?v=5').then(function (r) {
       if (!r.ok) throw new Error('missing');
       return r.text();
     }).then(function (t) {
