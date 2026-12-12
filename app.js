@@ -64,6 +64,7 @@
   var K_RECORDS = 'susumu.records.v1';
   var K_TIMER = 'susumu.timer.v1';
   var K_SLUMP = 'susumu.slump.v1';
+  var K_PENDING = 'susumu.pending.v1';
 
   var settings = Object.assign({ sound: true, url: '', calendarId: '', nickname: '' }, store.get(K_SETTINGS, {}));
   var records = [];
@@ -72,6 +73,17 @@
     records = savedRecords.filter(function (r) {
       return r && r.id && r.date && r.start && r.end;
     });
+  }
+
+  /* 아직 기록하지 않은 타이머 블록. 창을 닫아도 남아서 나중에 다시 물어봐요. */
+  var pending = [];
+  var savedPending = store.get(K_PENDING, []);
+  if (Array.isArray(savedPending)) {
+    var nowMs = Date.now();
+    pending = savedPending.filter(function (p) {
+      return p && Number(p.startMs) > 0 && Number(p.endMs) > Number(p.startMs) &&
+        p.endMs <= nowMs + 60000 && p.endMs > nowMs - 20 * 3600 * 1000;
+    }).slice(-12);
   }
 
   var TAGS = ['공부', '도안', '집안일', '휴식', '식사/간식'];
@@ -140,7 +152,9 @@
       '끝났어요! 해낸 걸 바로 적어 두면 나중에 힘이 돼요.',
       '완주했어요. 이제 물 한 잔 마시고 10분 쉬어요.',
       '{n}분 채웠어요. 잘한 일은 잊어버리니까 제가 기록해 둘게요.',
-      '수고했어요! 방금 하신 일, 한 줄로 남겨 둘까요?'
+      '수고했어요! 방금 하신 일, 한 줄로 남겨 둘까요?',
+      '방금 {n}분, 뭐 하셨어요? 마이크에 대고 말하면 제가 적어서 캘린더에 넣을게요.',
+      '끝났어요. 방금 한 일만 말해 주세요. 나머지는 제가 할게요.'
     ],
     completeBreak: [
       '10분 쉬었어요. 이제 다시 할 수 있는 만큼만 해 봐요.',
@@ -298,6 +312,17 @@
   var syncNowBtn = $('#syncNowBtn');
 
   var sheet = $('#sheet');
+  var sheetTitle = $('#sheetTitle');
+  var micBtn = $('#micBtn');
+  var voiceLead = $('#voiceLead');
+  var voiceState = $('#voiceState');
+  var voiceStateText = $('#voiceStateText');
+  var voiceHint = $('#voiceHint');
+  var calNote = $('#calNote');
+  var calConnectBtn = $('#calConnectBtn');
+  var pendingCard = $('#pendingCard');
+  var pendingTitle = $('#pendingTitle');
+  var pendingWhen = $('#pendingWhen');
   var recStart = $('#recStart');
   var recEnd = $('#recEnd');
   var recMins = $('#recMins');
@@ -440,7 +465,7 @@
     try {
       new Notification('스스무', {
         body: text,
-        icon: './icons/icon-192.png?v=10',
+        icon: './icons/icon-192.png?v=11',
         tag: 'lotto-complete',
         silent: true
       });
@@ -460,7 +485,6 @@
     fired: {},
     lastNudgeAt: 0
   };
-  var pendingRecord = null;
 
   var savedT = store.get(K_TIMER, null);
   if (savedT && typeof savedT.duration === 'number') {
@@ -483,21 +507,21 @@
         T.remaining = 0;
         T.lastMode = T.mode;
         T.completedAt = savedT.endAt;
-        pendingRecord = {
+        addPending({
           startMs: T.sessionStart || savedT.endAt - T.duration,
           endMs: savedT.endAt,
           mode: T.mode
-        };
+        });
         T.sessionStart = 0;
       }
     } else {
       T.remaining = Math.max(0, Math.min(Number(savedT.remaining) || T.duration, T.duration));
       if (T.done && savedT.completedAt) {
-        pendingRecord = {
+        addPending({
           startMs: savedT.completedAt - T.duration,
           endMs: savedT.completedAt,
           mode: T.mode
-        };
+        });
       }
     }
   }
@@ -621,7 +645,7 @@
     T.endAt = 0;
     T.lastMode = wasMode;
     T.completedAt = endMs;
-    pendingRecord = { startMs: startMs, endMs: endMs, mode: wasMode };
+    addPending({ startMs: startMs, endMs: endMs, mode: wasMode });
     T.sessionStart = 0;
     persistTimer();
     render();
@@ -632,7 +656,12 @@
       notifyComplete(text);
     }
     if (!restored && !document.hidden) {
-      setTimeout(function () { if (T.done) openRecord(); }, 1100);
+      setTimeout(function () {
+        if (!T.done || !sheet.hidden) return;
+        var p = firstPending();
+        if (p) openRecord({ startMs: p.startMs, endMs: p.endMs, mode: p.mode });
+        else openRecord();
+      }, 1100);
     }
   }
 
@@ -707,10 +736,291 @@
     say(isSlump() ? MSG.slump : MSG.cheer);
   });
 
+  /* ---------- 아직 안 적은 블록 ---------- */
+  function blockId(p) {
+    return Math.round(p.startMs / 60000) + ':' + Math.round(p.endMs / 60000);
+  }
+  function persistPending() {
+    store.set(K_PENDING, pending);
+  }
+  function firstPending() {
+    return pending.length ? pending[0] : null;
+  }
+  function addPending(block) {
+    if (!block || !block.startMs || !block.endMs || block.endMs <= block.startMs) return;
+    var id = blockId(block);
+    for (var i = 0; i < pending.length; i++) {
+      if (blockId(pending[i]) === id) { renderPending(); return; }
+    }
+    pending.push({ startMs: block.startMs, endMs: block.endMs, mode: block.mode === 'break' ? 'break' : 'focus' });
+    if (pending.length > 12) pending = pending.slice(-12);
+    persistPending();
+    renderPending();
+  }
+  function dropPendingFor(rec) {
+    if (!rec || !rec.start || !rec.end) return;
+    var s = hhmmToMin(rec.start);
+    var e = hhmmToMin(rec.end);
+    var before = pending.length;
+    pending = pending.filter(function (p) {
+      var a = new Date(p.startMs), b = new Date(p.endMs);
+      var ps = a.getHours() * 60 + a.getMinutes();
+      var pe = b.getHours() * 60 + b.getMinutes();
+      return Math.abs(ps - s) > 3 || Math.abs(pe - e) > 3;
+    });
+    if (pending.length !== before) { persistPending(); renderPending(); }
+  }
+  function sweepPending() {
+    // 캘린더에서 가져온 기록이 이미 그 시간을 덮고 있으면 다시 물어보지 않아요.
+    var today = todayKey();
+    var before = pending.length;
+    pending = pending.filter(function (p) {
+      var a = new Date(p.startMs);
+      if (todayKey(a) !== today) return true;
+      var ps = a.getHours() * 60 + a.getMinutes();
+      var pe = ps + Math.round((p.endMs - p.startMs) / 60000);
+      for (var i = 0; i < records.length; i++) {
+        var r = records[i];
+        if (r.date !== today) continue;
+        var rs = hhmmToMin(r.start);
+        if (Math.abs(rs - ps) <= 3 && Math.abs(rs + r.minutes - pe) <= 3) return false;
+      }
+      return true;
+    });
+    if (pending.length !== before) { persistPending(); renderPending(); }
+  }
+  function renderPending() {
+    if (!pendingCard) return;
+    var p = firstPending();
+    if (!p) { pendingCard.hidden = true; return; }
+    pendingCard.hidden = false;
+    var n = Math.max(1, Math.round((p.endMs - p.startMs) / 60000));
+    pendingTitle.textContent = (p.mode === 'break' ? '쉬는 ' + n + '분' : '방금 ' + n + '분') + ', 아직 안 적었어요';
+    var when = hhmm(p.startMs) + ' ~ ' + hhmm(p.endMs);
+    if (pending.length > 1) when += ' · ' + pending.length + '개 남음';
+    pendingWhen.textContent = when;
+  }
+  var askedBlocks = {};
+  function askPendingOnce() {
+    // 화면을 보고 있지 않을 때 끝난 블록은, 돌아왔을 때 한 번만 다시 물어봐요.
+    if (!sheet.hidden) return;
+    var p = firstPending();
+    if (!p) return;
+    if (Date.now() - p.endMs > 15 * 60 * 1000) return;
+    var id = blockId(p);
+    if (askedBlocks[id]) return;
+    askedBlocks[id] = 1;
+    openRecord({ startMs: p.startMs, endMs: p.endMs, mode: p.mode });
+  }
+  if (pendingCard) {
+    pendingCard.addEventListener('click', function () {
+      var p = firstPending();
+      if (!p) { openRecord({ now: true }); return; }
+      openRecord({ startMs: p.startMs, endMs: p.endMs, mode: p.mode, voice: true });
+    });
+  }
+
+  /* ---------- 말로 적기 (음성 인식) ---------- */
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  var isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  var voice = { rec: null, on: false, want: false, base: '', final: '', interim: '', restarts: 0, hard: false };
+
+  var TAG_WORDS = {
+    '공부': ['공부', '책', '강의', '노트', '필기', '문제', '시험', '복습', '인강', '국시', '과제', '발표'],
+    '도안': ['도안', '그림', '그렸', '드로잉', '타투', '스텐실', '편집'],
+    '집안일': ['청소', '빨래', '설거지', '정리', '장보기', '요리', '분리수거', '이불'],
+    '휴식': ['쉬', '휴식', '산책', '낮잠', '명상', '눕', '멍'],
+    '식사/간식': ['밥', '식사', '먹', '커피', '간식', '점심', '저녁', '아침']
+  };
+
+  function setVoiceUI(on) {
+    if (!micBtn) return;
+    micBtn.classList.toggle('on', on);
+    micBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    micBtn.setAttribute('aria-label', on ? '듣기 멈추기' : '마이크로 말해서 적기');
+    if (voiceState) voiceState.hidden = !on;
+    if (!voiceLead) return;
+    if (on) {
+      voiceLead.textContent = isIOS ? '듣고 있어요. 말을 마치면 알아서 멈춰요.' : '듣고 있어요. 다 말했으면 마이크를 한 번 더 눌러 주세요.';
+    } else {
+      voiceLead.textContent = SR
+        ? '마이크를 누르고 방금 한 일을 말해 주세요. 들은 대로 적어 둘게요.'
+        : '방금 한 일을 한 줄로 적어 주세요.';
+    }
+  }
+  function setVoiceHint(text) {
+    if (!voiceHint) return;
+    voiceHint.textContent = text || '';
+    voiceHint.hidden = !text;
+  }
+  function voiceText() {
+    return [voice.base, voice.final, voice.interim].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim().slice(0, 160);
+  }
+  function suggestTag(text) {
+    var t = String(text || '');
+    if (!t) return '';
+    var best = '', bestScore = 0;
+    for (var tag in TAG_WORDS) {
+      var words = TAG_WORDS[tag];
+      var score = 0;
+      for (var i = 0; i < words.length; i++) {
+        if (words[i] && t.indexOf(words[i]) >= 0) score += words[i].length;
+      }
+      if (score > bestScore) { bestScore = score; best = tag; }
+    }
+    return best;
+  }
+  function applyVoiceText(text) {
+    if (!text) return;
+    recMemo.value = text;
+    if (!tagTouched) {
+      var tag = suggestTag(text);
+      if (tag && tag !== selectedTag && TAGS.indexOf(tag) >= 0) {
+        selectedTag = tag;
+        renderTags();
+      }
+    }
+  }
+  function onSpeech(ev) {
+    var fin = '', mid = '';
+    for (var i = ev.resultIndex; i < ev.results.length; i++) {
+      var res = ev.results[i];
+      var piece = res[0] ? String(res[0].transcript || '') : '';
+      if (res.isFinal) fin += ' ' + piece;
+      else mid += ' ' + piece;
+    }
+    if (fin.trim()) voice.final = (voice.final + ' ' + fin).replace(/\s+/g, ' ').trim();
+    voice.interim = mid.replace(/\s+/g, ' ').trim();
+    setVoiceHint('');
+    applyVoiceText(voiceText());
+  }
+  function onSpeechError(ev) {
+    var code = ev && ev.error ? ev.error : '';
+    if (code === 'aborted') return;
+    if (code === 'not-allowed' || code === 'service-not-allowed') {
+      voice.hard = true;
+      voice.want = false;
+      setVoiceHint('마이크를 쓸 수 없어요. 브라우저 설정에서 마이크를 허용해 주세요. 지금은 키보드로 적어도 돼요.');
+      return;
+    }
+    if (code === 'audio-capture') {
+      voice.hard = true;
+      voice.want = false;
+      setVoiceHint('마이크를 찾지 못했어요. 기기 마이크를 확인하거나 키보드로 적어 주세요.');
+      return;
+    }
+    if (code === 'network') {
+      voice.hard = true;
+      voice.want = false;
+      setVoiceHint('음성 인식은 인터넷이 필요해요. 연결을 확인하거나 키보드로 적어 주세요.');
+      return;
+    }
+    if (code === 'no-speech') {
+      setVoiceHint('아직 아무 말도 못 들었어요. 조금 가까이에서 다시 말해 주세요.');
+      return;
+    }
+    setVoiceHint('듣는 중에 문제가 생겼어요. 마이크를 다시 눌러 주세요.');
+  }
+  function runVoice() {
+    if (!SR) return;
+    if (!voice.rec) {
+      var rec;
+      try { rec = new SR(); } catch (e) {
+        voice.want = false;
+        setVoiceHint('마이크를 켜지 못했어요. 키보드로 적어 주세요.');
+        return;
+      }
+      voice.rec = rec;
+      rec.lang = 'ko-KR';
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.maxAlternatives = 1;
+      rec.onstart = function () { voice.on = true; setVoiceUI(true); };
+      rec.onresult = onSpeech;
+      rec.onerror = onSpeechError;
+      rec.onend = function () {
+        voice.on = false;
+        setVoiceUI(false);
+        if (!voice.want || voice.hard) return;
+        if (isIOS) {
+          // 아이폰은 말이 끝나면 스스로 멈춰요. 다시 누르면 이어서 들을 수 있게 둬요.
+          voice.want = false;
+          if (voiceText()) setVoiceHint('말이 끝나서 멈췄어요. 저장하거나, 이어서 말하려면 마이크를 한 번 더 눌러 주세요.');
+          return;
+        }
+        if (voice.restarts >= 40) {
+          voice.want = false;
+          setVoiceHint('오래 들었어요. 이어서 말하려면 마이크를 한 번 더 눌러 주세요.');
+          return;
+        }
+        voice.restarts++;
+        setTimeout(function () {
+          if (!voice.want || voice.on || !voice.rec) return;
+          try { voice.rec.start(); } catch (e) {
+            voice.want = false;
+            setVoiceUI(false);
+            setVoiceHint('듣기를 이어 가지 못했어요. 마이크를 한 번 더 눌러 주세요.');
+          }
+        }, 400);
+      };
+    }
+    try { voice.rec.start(); } catch (e) {}
+  }
+  function startVoice() {
+    if (!SR) {
+      setVoiceHint('이 브라우저에서는 마이크 인식을 지원하지 않아요. 아래 칸에 키보드로 적어 주세요.');
+      return;
+    }
+    if (voice.want) return;
+    voice.want = true;
+    voice.hard = false;
+    voice.restarts = 0;
+    voice.base = (recMemo.value || '').trim();
+    voice.final = '';
+    voice.interim = '';
+    setVoiceHint('');
+    runVoice();
+  }
+  function stopVoice(byUser) {
+    voice.want = false;
+    if (voice.rec && voice.on) {
+      try { voice.rec.stop(); } catch (e) {}
+    }
+    voice.on = false;
+    setVoiceUI(false);
+    if (byUser) {
+      var text = voiceText();
+      if (text) { recMemo.value = text; setVoiceHint(''); }
+      else setVoiceHint('아직 아무 말도 못 들었어요. 마이크를 한 번 더 눌러 말해 주세요.');
+    }
+  }
+  if (micBtn) {
+    micBtn.addEventListener('click', function () {
+      if (voice.want) stopVoice(true); else startVoice();
+    });
+  }
+  if (recMemo) {
+    // 말하는 중에 직접 타이핑하면 마이크를 잠깐 끄어요. 쓴 글을 덮어쓰지 않게.
+    recMemo.addEventListener('input', function () {
+      if (voice.want) stopVoice(false);
+    });
+  }
+  function setupVoice() {
+    if (!micBtn) return;
+    if (!SR) {
+      micBtn.hidden = true;
+      setVoiceHint('이 브라우저는 마이크 인식을 지원하지 않아요. 아래 칸에 키보드로 적어 주세요. 아이폰은 홈 화면 앱 대신 사파리에서 열면 마이크를 쓸 수 있어요.');
+    } else if (isIOS) {
+      setVoiceHint('아이폰은 말을 마치면 자동으로 멈춰요. 이어서 말하려면 마이크를 한 번 더 눌러 주세요.');
+    }
+  }
+
   /* ---------- 기록 ---------- */
   var selectedTag = '공부';
   var lastTag = store.get('susumu.lastTag', '공부');
   if (TAGS.indexOf(lastTag) >= 0) selectedTag = lastTag;
+  var tagTouched = false;
+  var currentBlock = null;
 
   function renderTags() {
     tagRow.innerHTML = '';
@@ -721,6 +1031,7 @@
       b.className = tag === selectedTag ? 'on' : '';
       b.addEventListener('click', function () {
         selectedTag = tag;
+        tagTouched = true;
         renderTags();
       });
       tagRow.appendChild(b);
@@ -734,37 +1045,86 @@
   recStart.addEventListener('change', updateMins);
   recEnd.addEventListener('change', updateMins);
 
+  function blockTitle(block) {
+    var n = Math.max(1, Math.round((block.endMs - block.startMs) / 60000));
+    return block.mode === 'break' ? '쉬는 ' + n + '분, 어떻게 보냈어요?' : n + '분 동안 뭐 하셨어요?';
+  }
+
+  function updateCalNote() {
+    if (!calNote) return;
+    if (settings.url) {
+      var cal = (settings.calendarId || '').trim();
+      calNote.textContent = '저장하면 ' + (cal || '연결한 캘린더') + '에 바로 일정으로 들어가요.';
+      calNote.classList.add('on');
+      if (calConnectBtn) calConnectBtn.hidden = true;
+    } else {
+      calNote.textContent = '아직 캘린더가 연결되지 않아 이 기기에만 저장돼요.';
+      calNote.classList.remove('on');
+      if (calConnectBtn) calConnectBtn.hidden = false;
+    }
+  }
+
+  function prepareVoiceHint() {
+    if (!micBtn || micBtn.hidden) {
+      setVoiceHint('이 브라우저는 마이크 인식을 지원하지 않아요. 아래 칸에 키보드로 적어 주세요.');
+    } else if (isIOS && !voice.want) {
+      setVoiceHint('아이폰은 말을 마치면 자동으로 멈춰요. 이어서 말하려면 마이크를 한 번 더 눌러 주세요.');
+    } else if (!voice.want) {
+      setVoiceHint('');
+    }
+  }
+
   function openRecord(opts) {
     opts = opts || {};
-    var startMs, endMs;
+    var block;
     if (opts.startMs && opts.endMs) {
-      startMs = opts.startMs;
-      endMs = opts.endMs;
+      block = { startMs: opts.startMs, endMs: opts.endMs, mode: opts.mode || 'focus' };
+    } else if (opts.now) {
+      block = { startMs: Date.now() - T.duration, endMs: Date.now(), mode: T.mode };
     } else if (T.sessionStart) {
-      startMs = T.sessionStart;
-      endMs = Date.now();
-    } else if (pendingRecord && Date.now() - pendingRecord.endMs < 3 * 60 * 60 * 1000) {
-      startMs = pendingRecord.startMs;
-      endMs = pendingRecord.endMs;
+      block = { startMs: T.sessionStart, endMs: Date.now(), mode: T.mode };
+    } else if (firstPending()) {
+      block = firstPending();
     } else {
-      endMs = Date.now();
-      startMs = endMs - T.duration;
+      block = { startMs: Date.now() - T.duration, endMs: Date.now(), mode: T.mode };
     }
-    recStart.value = hhmm(startMs);
-    recEnd.value = hhmm(endMs);
+    currentBlock = block;
+    recStart.value = hhmm(block.startMs);
+    recEnd.value = hhmm(block.endMs);
     recMemo.value = '';
+    tagTouched = false;
     selectedTag = TAGS.indexOf(lastTag) >= 0 ? lastTag : '공부';
     renderTags();
     updateMins();
+    if (sheetTitle) sheetTitle.textContent = blockTitle(block);
+    if (voiceLead) {
+      voiceLead.textContent = SR
+        ? '마이크를 누르고 방금 한 일을 말해 주세요. 들은 대로 적어 둘게요.'
+        : '방금 한 일을 한 줄로 적어 주세요.';
+    }
+    prepareVoiceHint();
+    updateCalNote();
     sheet.hidden = false;
     document.body.style.overflow = 'hidden';
+    if (opts.voice && SR) {
+      if (isIOS) startVoice();
+      else setTimeout(function () { if (!sheet.hidden && !voice.want) startVoice(); }, 260);
+    }
   }
   function closeRecord() {
+    stopVoice(false);
+    if (currentBlock) askedBlocks[blockId(currentBlock)] = 1;
     sheet.hidden = true;
     document.body.style.overflow = '';
   }
-  addRecordBtn.addEventListener('click', function () { openRecord(); });
+  addRecordBtn.addEventListener('click', function () { openRecord({ now: true }); });
   saveRecBtn.addEventListener('click', saveRecord);
+  if (calConnectBtn) {
+    calConnectBtn.addEventListener('click', function () {
+      closeRecord();
+      openSettings();
+    });
+  }
 
   function saveRecord() {
     var s = recStart.value, e = recEnd.value;
@@ -772,6 +1132,9 @@
     var m = minutesBetween(s, e);
     if (!m) { toast('끝 시간이 시작보다 늦어야 해요'); return; }
     if (m > 24 * 60) { toast('시간을 한 번 더 확인해 주세요'); return; }
+    var memoText = (recMemo.value || '').trim();
+    if (voice.want) memoText = voiceText() || memoText;
+    stopVoice(false);
     var rec = {
       id: 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
       date: todayKey(),
@@ -779,7 +1142,7 @@
       end: e,
       minutes: m,
       tag: selectedTag,
-      memo: (recMemo.value || '').trim(),
+      memo: memoText,
       createdAt: Date.now(),
       sync: 'local'
     };
@@ -788,11 +1151,11 @@
     records.push(rec);
     sortRecords();
     saveRecords();
+    dropPendingFor(rec);
     renderRecords();
     closeRecord();
-    pendingRecord = null;
     say(MSG.recordSaved);
-    toast('기록했어요');
+    toast(settings.url ? '기록했어요. 캘린더로 보내는 중' : '기록했어요');
     if (settings.url) syncRecord(rec);
   }
 
@@ -1116,6 +1479,7 @@
         return null;
       }
       var result = mergeCalendarItems(data.items);
+      sweepPending();
       lastPullAt = Date.now();
       var stamp = hhmm(lastPullAt);
       if (result.added) {
@@ -1301,6 +1665,7 @@
   /* ---------- 화면 전환 ---------- */
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) {
+      if (voice.want) stopVoice(false);
       persistTimer();
       return;
     }
@@ -1313,6 +1678,7 @@
     if (settings.url && Date.now() - lastPullAt > 5 * 60 * 1000) {
       pullFromCalendar({ silent: true });
     }
+    setTimeout(askPendingOnce, 600);
   });
   window.addEventListener('pagehide', persistTimer);
 
@@ -1389,6 +1755,8 @@
   updateSoundBtn();
   var justLinked = applySyncParam();
   renderRecords();
+  renderPending();
+  setupVoice();
   render();
   updateNoti();
   renderAds();
@@ -1399,7 +1767,7 @@
   } else if (T.running) {
     say('돌아오셨네요. 타이머는 계속 돌고 있어요.');
   } else if (T.done) {
-    say('자리를 비운 사이 타이머가 끝나 있었어요. 그때 하던 일, 기록해 둘까요?');
+    say('자리를 비운 사이 타이머가 끝나 있었어요. 그때 하던 일, 말로 남겨 둘까요?');
   } else {
     say(MSG.hello, { n: Math.round(T.duration / 60000) });
   }
