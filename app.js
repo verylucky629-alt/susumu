@@ -465,7 +465,7 @@
     try {
       new Notification('스스무', {
         body: text,
-        icon: './icons/icon-192.png?v=13',
+        icon: './icons/icon-192.png?v=14',
         tag: 'lotto-complete',
         silent: true
       });
