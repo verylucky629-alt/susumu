@@ -1,20 +1,20 @@
-var CACHE = 'susumu-v15-3';
+var CACHE = 'susumu-v15-4';
 var ASSETS = [
   './',
   './index.html',
-  './style.css?v=15.3',
-  './app.js?v=15.3',
-  './tabs.js?v=15.3',
-  './speech.js?v=15.3',
-  './chat.js?v=15.3',
-  './health.js?v=15.3',
+  './style.css?v=15.4',
+  './app.js?v=15.4',
+  './tabs.js?v=15.4',
+  './speech.js?v=15.4',
+  './chat.js?v=15.4',
+  './health.js?v=15.4',
   './manifest.webmanifest',
-  './icons/turtle.svg?v=15.3',
-  './icons/turtle.png?v=15.3',
-  './icons/icon-180.png?v=15.3',
-  './icons/icon-192.png?v=15.3',
-  './icons/icon-512.png?v=15.3',
-  './icons/icon-1024.png?v=15.3',
+  './icons/turtle.svg?v=15.4',
+  './icons/turtle.png?v=15.4',
+  './icons/icon-180.png?v=15.4',
+  './icons/icon-192.png?v=15.4',
+  './icons/icon-512.png?v=15.4',
+  './icons/icon-1024.png?v=15.4',
   './apps-script/Code.gs',
   './privacy.html'
 ];
