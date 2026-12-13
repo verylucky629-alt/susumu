@@ -5,21 +5,21 @@
 <title>스스무</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#edf4fb">
-<meta name="description" content="스스로 무언가 해내는 시간. 30분 집중 타이머와 스피치 스튜디오, 숨은 건강 찾기.">
+<meta name="description" content="스스로 무언가 해내는 시간. 30분 집중 타이머와 AI 티키타카 스피치, 숨은 건강 찾기.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="스스무">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="스스무">
-<meta name="twitter:description" content="스스로 무언가 해내는 시간. 30분 집중 타이머와 스피치 스튜디오, 숨은 건강 찾기.">
-<meta name="twitter:image" content="https://verylucky629-alt.github.io/susumu/icons/og-image.png?v=14">
+<meta name="twitter:description" content="스스로 무언가 해내는 시간. 30분 집중 타이머와 AI 티키타카 스피치, 숨은 건강 찾기.">
+<meta name="twitter:image" content="https://verylucky629-alt.github.io/susumu/icons/og-image.png?v=15">
 <meta property="og:title" content="스스무">
-<meta property="og:description" content="스스로 무언가 해내는 시간. 30분 집중 타이머와 스피치 스튜디오, 숨은 건강 찾기.">
+<meta property="og:description" content="스스로 무언가 해내는 시간. 30분 집중 타이머와 AI 티키타카 스피치, 숨은 건강 찾기.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="스스무">
 <meta property="og:url" content="https://verylucky629-alt.github.io/susumu/">
-<meta property="og:image" content="https://verylucky629-alt.github.io/susumu/icons/og-image.png?v=14">
+<meta property="og:image" content="https://verylucky629-alt.github.io/susumu/icons/og-image.png?v=15">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:type" content="image/png">
@@ -27,11 +27,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@300;400;700&family=Nanum+Pen+Script&family=La+Belle+Aurore&family=Caveat:wght@400;600&display=swap" rel="stylesheet">
-<link rel="apple-touch-icon" href="./icons/icon-180.png?v=14">
-<link rel="icon" type="image/svg+xml" href="./icons/turtle.svg?v=14">
-<link rel="icon" type="image/png" href="./icons/icon-192.png?v=14">
+<link rel="apple-touch-icon" href="./icons/icon-180.png?v=15">
+<link rel="icon" type="image/svg+xml" href="./icons/turtle.svg?v=15">
+<link rel="icon" type="image/png" href="./icons/icon-192.png?v=15">
 <link rel="manifest" href="./manifest.webmanifest">
-<link rel="stylesheet" href="./style.css?v=14">
+<link rel="stylesheet" href="./style.css?v=15">
 </head>
 <body>
 <div class="paperGrain" aria-hidden="true"></div>
@@ -39,7 +39,7 @@
 <header class="top">
   <div class="brand">
     <span class="logo" aria-hidden="true">
-      <img src="./icons/turtle.png?v=14" alt="" width="104" height="104" decoding="async">
+      <img src="./icons/turtle.png?v=15" alt="" width="104" height="104" decoding="async">
     </span>
     <h1>스스무</h1>
     <p class="script">petit pas · susumu</p>
@@ -67,7 +67,7 @@
   <section class="pane" id="paneFocus" role="tabpanel" aria-labelledby="tabFocus">
     <section class="coach" id="coach">
       <div class="avatar" aria-hidden="true">
-        <img src="./icons/turtle.png?v=14" alt="" width="84" height="84" decoding="async">
+        <img src="./icons/turtle.png?v=15" alt="" width="84" height="84" decoding="async">
       </div>
       <div class="coachBody">
         <div class="bubble" id="bubble">
@@ -111,7 +111,7 @@
     </section>
 
     <button type="button" class="pendingCard" id="pendingCard" hidden>
-      <img src="./icons/turtle.png?v=14" alt="" width="32" height="32" decoding="async">
+      <img src="./icons/turtle.png?v=15" alt="" width="32" height="32" decoding="async">
       <span class="pendingText">
         <b id="pendingTitle">방금 30분, 아직 안 적었어요</b>
         <small id="pendingWhen"></small>
@@ -219,103 +219,138 @@
     <div class="paneHead">
       <p class="script">atelier de parole</p>
       <h2>스피치 스튜디오</h2>
-      <p class="sub">듣기, 한 문장, 60초. 매일 조금씩 말하는 근육을 만들어요.</p>
+      <p class="sub">까다로운 주제로 AI와 말로 주고받아요. 말하면 글로 올라가고, 반론이 바로 돌아와요.</p>
     </div>
 
-    <section class="card paper speechCard">
+    <section class="card paper speechCard" id="talkCard">
       <div class="secHead">
-        <h3><span class="lineIco" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 13a8 8 0 0 1 16 0"/><rect x="2.5" y="13" width="4.5" height="7" rx="2"/><rect x="17" y="13" width="4.5" height="7" rx="2"/></svg></span> 오늘의 드릴</h3>
-        <span class="chipScript" id="drillDate">12/13</span>
+        <h3><span class="lineIco" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5.5h16v11H9.5l-4 3.6z"/><path d="M8 9.5h8M8 13h5"/></svg></span> 티키타카 대화</h3>
+        <span class="chipScript" id="talkState">준비</span>
       </div>
-      <p class="cardLead">RASA 경청 체크 · 오늘 대화에서 한 번씩 해 봐요.</p>
-      <ul class="rasaList" id="rasaList"></ul>
-      <p class="fine">RASA는 Receive(받아들이기) · Appreciate(인정하기) · Summarize(요약하기) · Ask(질문하기) 순서예요.</p>
-    </section>
 
-    <section class="card paper speechCard">
-      <div class="secHead">
-        <h3><span class="lineIco" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4.5 19.5l1-4.2L15.6 5.2a1.8 1.8 0 0 1 2.6 0l.6.6a1.8 1.8 0 0 1 0 2.6L8.7 18.5l-4.2 1z"/><path d="M14.4 6.4l3.2 3.2"/></svg></span> 포인트 샤프너</h3>
-        <span class="chipScript" id="psState">30초</span>
-      </div>
-      <p class="cardLead">결론을 맨 앞에. 30초 안에 한 문장으로.</p>
-      <div class="topicBox" id="psTopic" aria-live="polite">주제를 뽑아 주세요.</div>
-      <div class="rowBtns">
-        <button type="button" class="smallBtn solid" id="psDraw">주제 뽑기</button>
-        <button type="button" class="smallBtn solid" id="psStart">30초 시작</button>
-      </div>
-      <div class="psClock" id="psClock">00:30</div>
-      <label class="field">
-        <span>결론 한 문장</span>
-        <textarea id="psPoint" rows="2" maxlength="160" placeholder="예: 저는 매일 5분 스트레칭을 먼저 하자는 쪽입니다. 이유는 계속하기가 제일 어렵기 때문이에요."></textarea>
-      </label>
-      <div class="rowBtns">
-        <button type="button" class="smallBtn solid" id="psSave">오늘의 한 문장 저장</button>
-      </div>
-      <ul class="miniList" id="psHistory"></ul>
-    </section>
-
-    <section class="card paper speechCard">
-      <div class="secHead">
-        <h3><span class="lineIco" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/><path d="M12 18v3"/></svg></span> 60초 스피치 분석</h3>
-        <span class="chipScript" id="spState">대기</span>
-      </div>
-      <p class="cardLead">마이크를 켜고 60초 동안 말하면 네 가지를 재서 점수를 내요. 말이 끝나면 자동으로 멈춰요.</p>
-
-      <div class="spClockRow">
-        <div class="spClock" id="spClock">01:00</div>
-        <div class="spBars" id="spBars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-      </div>
-      <div class="rowBtns">
-        <button type="button" class="primary spRec" id="spRecBtn">● 60초 말하기 시작</button>
-        <button type="button" class="ghost spStop" id="spStopBtn" hidden>멈추기</button>
-      </div>
-      <p class="voiceHint" id="spHint"></p>
-      <div class="spLive" id="spLive" aria-live="polite"></div>
-      <div class="rowBtns">
-        <button type="button" class="smallBtn solid" id="spAnalyzeBtn" disabled>분석하기</button>
-        <button type="button" class="smallBtn" id="spClearBtn">비우기</button>
-      </div>
-      <p class="fine">속도와 쉼의 기준, 점수는 스스무가 정한 참고값이에요. 절대 기준이 아니라 어제의 나와 비교하는 데 써 주세요.</p>
-
-      <div class="spResult" id="spResult" hidden>
-        <div class="scoreWrap">
-          <svg viewBox="0 0 120 120" class="scoreRing" aria-hidden="true">
-            <circle class="scoreTrack" cx="60" cy="60" r="52"/>
-            <circle class="scoreProg" id="scoreProg" cx="60" cy="60" r="52"/>
-          </svg>
-          <div class="scoreNum"><b id="scoreValue">0</b><small>점</small><span id="scoreGrade">다시</span></div>
+      <div id="topicPick">
+        <p class="cardLead">주제를 고르면 AI가 먼저 날카롭게 물어요. 말로 받아쳐 보세요.</p>
+        <div class="topicChips" id="topicChips" role="group" aria-label="주제 고르기"></div>
+        <div class="topicCustom">
+          <input type="text" id="customTopic" maxlength="60" placeholder="직접 적기. 예: 지각한 조원에게 한마디" autocomplete="off">
+          <button type="button" class="talkStart" id="customStart">시작</button>
         </div>
-        <ul class="metricList" id="metricList"></ul>
-        <p class="coachNote" id="spCoachNote"></p>
-        <ul class="checkList" id="structCheck"></ul>
+        <p class="fine">마이크로 말하면 글로 바뀌어 대화창에 올라가요. 키보드로 적어도 돼요.</p>
+      </div>
+
+      <div id="talkWrap" hidden>
+        <div class="talkTop">
+          <span class="talkChip" id="talkTopic">압박 면접</span>
+          <button type="button" class="talkNew" id="talkNew">다른 주제로</button>
+        </div>
+
+        <div class="chatLog" id="chatLog" role="log" aria-live="polite"></div>
+
+        <p class="talkHint" id="talkHint" hidden></p>
+
+        <div class="composer">
+          <button type="button" class="micBtn talkMic" id="talkMic" aria-label="마이크로 말하기" aria-pressed="false" title="말로 답하기">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3.2" width="6" height="10.6" rx="3"/><path d="M5.8 11.6a6.2 6.2 0 0 0 12.4 0"/><path d="M12 17.9V21"/><path d="M8.8 21h6.4"/></svg>
+          </button>
+          <textarea id="talkInput" rows="1" maxlength="500" placeholder="말하거나 적어서 보내세요" autocomplete="off"></textarea>
+          <button type="button" class="talkSend" id="talkSend">보내</button>
+        </div>
+
+        <div class="talkOpts">
+          <label class="talkAuto"><input type="checkbox" id="autoSend" checked><span>말하면 바로 보내기</span></label>
+          <span class="talkCount" id="talkCount">0턴</span>
+        </div>
       </div>
     </section>
 
     <section class="card paper speechCard">
       <div class="secHead">
-        <h3><span class="lineIco" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg></span> 나만의 코치 프롬프트</h3>
+        <h3><span class="lineIco" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.2l2.4 5.2 5.6.7-4.1 3.9 1.1 5.6L12 15.8 6.9 18.6 8 13 3.9 9.1l5.6-.7z"/></svg></span> AI 연결</h3>
+        <span class="chipScript" id="aiState">체험 모드</span>
       </div>
-      <p class="cardLead">여기에 적어 두고, 분석 결과와 함께 챗지피티에 붙이면 내 말투로 코칭을 받을 수 있어요.</p>
+      <p class="cardLead">키를 넣으면 진짜 AI가 받아쳐요. 넣지 않아도 연습용 봇과 대화할 수 있어요.</p>
+
       <label class="field">
-        <span>프롬프트</span>
-        <textarea id="coachPrompt" rows="6" spellcheck="false"></textarea>
+        <span>서비스</span>
+        <select id="aiProvider">
+          <option value="openrouter">OpenRouter</option>
+          <option value="openai">OpenAI</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>모델</span>
+        <input type="text" id="aiModel" spellcheck="false" autocomplete="off" placeholder="openai/gpt-4o-mini">
+      </label>
+      <label class="field">
+        <span>API 키</span>
+        <input type="password" id="aiKey" spellcheck="false" autocomplete="off" placeholder="sk-...">
       </label>
       <div class="rowBtns">
-        <button type="button" class="smallBtn solid" id="savePromptBtn">저장</button>
-        <button type="button" class="smallBtn" id="copyPromptBtn">복사</button>
-        <button type="button" class="smallBtn" id="resetPromptBtn">기본값으로</button>
+        <button type="button" class="smallBtn solid" id="aiSave">저장</button>
+        <button type="button" class="smallBtn" id="aiForget">키 지우기</button>
       </div>
-      <p class="fine" id="promptState"></p>
+      <p class="fine" id="aiNote">키는 이 기기 브라우저에만 저장돼요. 대화는 저장한 서비스로 바로 보내고, 스스무를 거치지 않아요.</p>
     </section>
 
     <section class="card paper speechCard">
       <div class="secHead">
-        <h3><span class="lineIco" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13"/></svg></span> 분석 기록</h3>
-        <span class="chipScript" id="spHistoryCount">0회</span>
+        <h3><span class="lineIco" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13"/></svg></span> 지난 대화</h3>
+        <span class="chipScript" id="talkHistCount">0</span>
       </div>
-      <ul class="spHist" id="spHistory"></ul>
-      <p class="empty" id="spEmpty">아직 기록이 없어요. 60초 한 번이면 쌓여요.</p>
+      <ul class="talkHist" id="talkHist"></ul>
+      <p class="empty" id="talkHistEmpty">아직 없어요. 한 번 대화하면 여기 쌓여요.</p>
     </section>
+
+    <details class="backPage" id="speechTools">
+      <summary>60초 말하기 분석 <span>옛 연습 도구</span></summary>
+      <div class="backInner">
+        <section class="card paper speechCard">
+          <div class="secHead">
+            <h3><span class="lineIco" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/><path d="M12 18v3"/></svg></span> 60초 스피치 분석</h3>
+            <span class="chipScript" id="spState">대기</span>
+          </div>
+          <p class="cardLead">마이크를 켜고 60초 동안 말하면 네 가지를 재서 점수를 내요. 말이 끝나면 자동으로 멈춰요.</p>
+
+          <div class="spClockRow">
+            <div class="spClock" id="spClock">01:00</div>
+            <div class="spBars" id="spBars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          </div>
+          <div class="rowBtns">
+            <button type="button" class="primary spRec" id="spRecBtn">● 60초 말하기 시작</button>
+            <button type="button" class="ghost spStop" id="spStopBtn" hidden>멈추기</button>
+          </div>
+          <p class="voiceHint" id="spHint"></p>
+          <div class="spLive" id="spLive" aria-live="polite"></div>
+          <div class="rowBtns">
+            <button type="button" class="smallBtn solid" id="spAnalyzeBtn" disabled>분석하기</button>
+            <button type="button" class="smallBtn" id="spClearBtn">비우기</button>
+          </div>
+          <p class="fine">속도와 쉼의 기준, 점수는 스스무가 정한 참고값이에요. 절대 기준이 아니라 어제의 나와 비교하는 데 써 주세요.</p>
+
+          <div class="spResult" id="spResult" hidden>
+            <div class="scoreWrap">
+              <svg viewBox="0 0 120 120" class="scoreRing" aria-hidden="true">
+                <circle class="scoreTrack" cx="60" cy="60" r="52"/>
+                <circle class="scoreProg" id="scoreProg" cx="60" cy="60" r="52"/>
+              </svg>
+              <div class="scoreNum"><b id="scoreValue">0</b><small>점</small><span id="scoreGrade">다시</span></div>
+            </div>
+            <ul class="metricList" id="metricList"></ul>
+            <p class="coachNote" id="spCoachNote"></p>
+            <ul class="checkList" id="structCheck"></ul>
+          </div>
+        </section>
+
+        <section class="card paper speechCard">
+          <div class="secHead">
+            <h3><span class="lineIco" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13"/></svg></span> 분석 기록</h3>
+            <span class="chipScript" id="spHistoryCount">0회</span>
+          </div>
+          <ul class="spHist" id="spHistory"></ul>
+          <p class="empty" id="spEmpty">아직 기록이 없어요. 60초 한 번이면 쌓여요.</p>
+        </section>
+      </div>
+    </details>
 
     <div class="adSlot" id="adSlot3" aria-hidden="true"></div>
   </section>
@@ -325,7 +360,7 @@
     <div class="paneHead">
       <p class="script">mon carnet</p>
       <h2>숨은 건강 찾기</h2>
-      <p class="sub">목표, 움직임, 몸, 주기. 네 칸에 적어 두면 알아서 이어져요.</p>
+      <p class="sub">목표, 움직임, 몸. 세 칸에 적어 두면 알아서 이어져요.</p>
     </div>
 
     <div class="subTabs" role="tablist" aria-label="건강 기록 고르기">
@@ -337,9 +372,6 @@
       </button>
       <button type="button" role="tab" class="subTab" data-sub="body" aria-selected="false">
         <span class="lineIco" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M9 8a3 3 0 0 1 6 0"/><path d="M8 13h8"/></svg></span>내 몸
-      </button>
-      <button type="button" role="tab" class="subTab" data-sub="cycle" aria-selected="false">
-        <span class="lineIco" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M12 14l1.6 1.6L16.5 12"/></svg></span>생리주기
       </button>
     </div>
 
@@ -446,42 +478,6 @@
       </section>
     </div>
 
-    <!-- 생리주기 -->
-    <div class="subPane" id="hpCycle" role="tabpanel" hidden>
-      <section class="card paper healthCard">
-        <h3>생리 시작일</h3>
-        <p class="cardLead">시작한 날만 넣으면 주기와 다음 예상일을 계산해요.</p>
-        <div class="cycleAdd">
-          <input type="date" id="cycleDate">
-          <button type="button" class="smallBtn solid" id="cycleAddBtn">추가</button>
-        </div>
-        <p class="cycleStat" id="cycleStat"></p>
-        <ul class="cycleList" id="cycleList"></ul>
-        <p class="empty" id="cycleEmpty">아직 기록이 없어요.</p>
-      </section>
-
-      <section class="card paper healthCard">
-        <h3>컨디션 메모</h3>
-        <label class="field">
-          <span>생리 기간</span>
-          <input type="text" id="cyclePeriodNote" maxlength="80" placeholder="예: 1일차 허리 묵직, 2일차 생리통 심함">
-        </label>
-        <label class="field">
-          <span>다이어트 황금기</span>
-          <input type="text" id="cycleGoldNote" maxlength="80" placeholder="예: 생리 끝난 뒤 2주는 식욕이 안정적">
-        </label>
-        <div class="goalRow"><button type="button" class="smallBtn solid" id="cycleNoteSave">저장</button><span class="fine" id="cycleNoteSaved"></span></div>
-      </section>
-
-      <section class="card paper healthCard">
-        <h3>알아 두기</h3>
-        <ul class="tipList">
-          <li>주기는 생리 시작일에서 다음 시작일까지예요. 21~35일이면 흔한 범위로 봐요.</li>
-          <li>기록이 3회 이상 쌓이면 평균 주기와 다음 예상일을 같이 보여 줘요.</li>
-          <li>생리통이 심하거나 주기가 갑자기 달라지면 진료를 받아 보세요.</li>
-        </ul>
-      </section>
-    </div>
   </section>
 </main>
 
@@ -496,7 +492,7 @@
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
     <div class="grab" aria-hidden="true"></div>
     <div class="sheetHead">
-      <img src="./icons/turtle.png?v=14" alt="" width="38" height="38" decoding="async">
+      <img src="./icons/turtle.png?v=15" alt="" width="38" height="38" decoding="async">
       <h3 id="sheetTitle">30분 동안 뭐 하셨어요?</h3>
     </div>
 
@@ -596,9 +592,10 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="srOnly" id="live" aria-live="polite"></div>
 
-<script src="./app.js?v=14"></script>
-<script src="./tabs.js?v=14"></script>
-<script src="./speech.js?v=14"></script>
-<script src="./health.js?v=14"></script>
+<script src="./app.js?v=15"></script>
+<script src="./tabs.js?v=15"></script>
+<script src="./speech.js?v=15"></script>
+<script src="./chat.js?v=15"></script>
+<script src="./health.js?v=15"></script>
 </body>
 </html>

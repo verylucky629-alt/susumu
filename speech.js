@@ -2,7 +2,6 @@
   'use strict';
 
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
-  var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
   var pad2 = function (n) { return (n < 10 ? '0' : '') + n; };
 
   function todayKey() {
@@ -13,176 +12,20 @@
     sec = Math.max(0, Math.ceil(sec));
     return pad2(Math.floor(sec / 60)) + ':' + pad2(sec % 60);
   }
+  function toast(text) {
+    var el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = text;
+    el.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { el.classList.remove('show'); }, 2400);
+  }
 
-  var K = {
-    RASA: 'susumu.speech.rasa.v1',
-    PS: 'susumu.speech.point.v1',
-    REC: 'susumu.speech.rec.v1',
-    PROMPT: 'susumu.speech.prompt.v1'
-  };
+  var K = { REC: 'susumu.speech.rec.v1' };
   var store = {
     get: function (k, fb) { try { var r = localStorage.getItem(k); return r ? JSON.parse(r) : fb; } catch (e) { return fb; } },
     set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   };
-
-  /* ---------------------------------------------------------------- RASA */
-  var RASA = [
-    { id: 'receive', label: 'Receive', ko: '받아들이기', tip: '끝까지 듣기. 말 끊지 않기' },
-    { id: 'appreciate', label: 'Appreciate', ko: '인정하기', tip: '"그럴 수 있겠다" 한마디' },
-    { id: 'summarize', label: 'Summarize', ko: '요약하기', tip: '내가 이해한 걸 한 문장으로' },
-    { id: 'ask', label: 'Ask', ko: '질문하기', tip: '판단 대신 열린 질문 하나' }
-  ];
-  var rasaEl = $('#rasaList');
-  var drillDate = $('#drillDate');
-
-  function rasaState() {
-    var s = store.get(K.RASA, null);
-    if (!s || s.date !== todayKey()) s = { date: todayKey(), done: {} };
-    return s;
-  }
-  function renderRasa() {
-    var s = rasaState();
-    rasaEl.innerHTML = '';
-    RASA.forEach(function (it) {
-      var li = document.createElement('li');
-      li.className = s.done[it.id] ? 'done' : '';
-      var box = document.createElement('span');
-      box.className = 'rasaBox';
-      box.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-      var main = document.createElement('span');
-      main.className = 'rasaMain';
-      var b = document.createElement('b');
-      b.textContent = it.label + ' · ' + it.ko;
-      var sm = document.createElement('small');
-      sm.textContent = it.tip;
-      main.appendChild(b);
-      main.appendChild(sm);
-      li.appendChild(box);
-      li.appendChild(main);
-      li.addEventListener('click', function () {
-        var cur = rasaState();
-        if (cur.done[it.id]) delete cur.done[it.id];
-        else cur.done[it.id] = true;
-        store.set(K.RASA, cur);
-        renderRasa();
-      });
-      rasaEl.appendChild(li);
-    });
-    if (drillDate) {
-      var d = new Date();
-      drillDate.textContent = (d.getMonth() + 1) + '/' + d.getDate();
-    }
-  }
-
-  /* -------------------------------------------------- 포인트 샤프너 */
-  var PS_TOPICS = [
-    '이번 주에 꼭 끝내야 하는 일 하나',
-    '지금 내가 가장 아끼는 물건',
-    '의대에서 배운 것 중 제일 쓸모 있는 것',
-    '스스무를 친구에게 소개한다면',
-    '내일 아침 10분을 쓴다면',
-    '요즘 내가 자주 미루는 일',
-    '타투 작업에서 제일 중요한 것',
-    '기분이 안 좋은 날의 내 규칙',
-    '국시를 준비하는 이유',
-    '내 방에서 제일 마음에 드는 자리',
-    '운동을 계속하려면 필요한 것',
-    '내가 사람을 볼 때 보는 것',
-    '좋아하는 영상 하나와 그 이유',
-    '지금 당장 버리고 싶은 습관',
-    '올해 꼭 가 보고 싶은 곳',
-    '친구가 고민을 말할 때 내가 하는 말',
-    '아침에 물 한 잔을 마시는 이유',
-    '내가 잘한다고 생각하는 것',
-    '돈을 쓸 때 제일 아깝지 않은 것',
-    '잠을 줄이는 대신 얻는 것',
-    '내가 최근에 바꾼 결정',
-    '실습에서 기억에 남는 환자',
-    '커피 대신 마실 것',
-    '나를 웃게 하는 사람의 특징'
-  ];
-  var psTopic = $('#psTopic');
-  var psClock = $('#psClock');
-  var psState = $('#psState');
-  var psPoint = $('#psPoint');
-  var psHistory = $('#psHistory');
-  var psTimer = null;
-  var psLeft = 30;
-  var psCurrent = store.get('susumu.speech.topic', '');
-
-  function renderPsClock(left) {
-    psClock.textContent = clockText(left);
-  }
-  function stopPsTimer() {
-    if (psTimer) { clearInterval(psTimer); psTimer = null; }
-    psClock.classList.remove('run');
-    if (psState) psState.textContent = '30초';
-  }
-  function drawTopic() {
-    var pool = PS_TOPICS.filter(function (t) { return t !== psCurrent; });
-    var t = pool[Math.floor(Math.random() * pool.length)];
-    psCurrent = t;
-    store.set('susumu.speech.topic', t);
-    psTopic.textContent = t;
-    psTopic.classList.remove('fresh');
-    void psTopic.offsetWidth;
-    psTopic.classList.add('fresh');
-    if (psClock.classList.contains('run')) return;
-    psLeft = 30;
-    renderPsClock(psLeft);
-  }
-  function startPs() {
-    if (!psCurrent) drawTopic();
-    stopPsTimer();
-    psLeft = 30;
-    renderPsClock(psLeft);
-    psClock.classList.add('run');
-    if (psState) psState.textContent = '말하는 중';
-    psPoint.focus();
-    psTimer = setInterval(function () {
-      psLeft -= 1;
-      renderPsClock(Math.max(0, psLeft));
-      if (psLeft <= 0) {
-        stopPsTimer();
-        if (psState) psState.textContent = '끝';
-        psTopic.insertAdjacentHTML('afterbegin', '');
-        psClock.textContent = '00:00';
-      }
-    }, 1000);
-  }
-  function savePoint() {
-    var text = (psPoint.value || '').trim();
-    if (!text) { toast('결론 한 문장을 적어 주세요'); return; }
-    var list = store.get(K.PS, []);
-    if (!Array.isArray(list)) list = [];
-    list.unshift({ id: 'p' + Date.now().toString(36), at: Date.now(), date: todayKey(), topic: psCurrent || '자유 주제', point: text });
-    store.set(K.PS, list.slice(0, 40));
-    psPoint.value = '';
-    renderPsHistory();
-    toast('한 문장을 저장했어요');
-  }
-  function renderPsHistory() {
-    var list = store.get(K.PS, []);
-    if (!Array.isArray(list)) list = [];
-    psHistory.innerHTML = '';
-    list.slice(0, 5).forEach(function (it) {
-      var li = document.createElement('li');
-      var b = document.createElement('b');
-      b.textContent = it.point;
-      var s = document.createElement('span');
-      s.textContent = it.date.slice(5).replace('-', '/');
-      li.appendChild(b);
-      li.appendChild(s);
-      psHistory.appendChild(li);
-    });
-    if (!list.length) {
-      var li = document.createElement('li');
-      li.style.color = 'var(--ink3)';
-      li.style.fontSize = '12.5px';
-      li.textContent = '아직 없어요. 오늘 한 문장만 남겨 봐요.';
-      psHistory.appendChild(li);
-    }
-  }
 
   /* ------------------------------------------------------ 60초 분석 */
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
@@ -270,7 +113,6 @@
     var summary = MARK_SUM.test(text) || MARK_SUM.test(closing);
     var closeOk = summary || /(습니다|입니다|해요|예요|이에요|거예요)[.!?]?$/.test(closing);
 
-    // 점수
     var speedScore;
     if (syllPerMin >= 230 && syllPerMin <= 370) speedScore = 30;
     else if (syllPerMin < 230) speedScore = Math.max(0, Math.round(30 * (1 - (230 - syllPerMin) / 190)));
@@ -284,7 +126,6 @@
     structPoints = Math.round(structPoints * 10) / 10;
 
     var total = Math.round(Math.min(100, speedScore + fillerScore + silenceScore + structPoints));
-
     var grade = total >= 85 ? '좋아요' : total >= 70 ? '괜찮아요' : total >= 55 ? '조금 더' : '다시';
 
     var marks = {
@@ -446,6 +287,7 @@
       return;
     }
     if (sp.want) return;
+    if (window.SusumuTalk && window.SusumuTalk.stopListen) window.SusumuTalk.stopListen();
     sp.finalText = '';
     sp.interim = '';
     sp.marks = [];
@@ -512,7 +354,6 @@
         sp.on = false;
         if (!sp.want) return;
         if (sp.endAt) return;
-        // 자동으로 끊기면 이어서 들어요.
         setTimeout(function () {
           if (!sp.want || sp.on || sp.endAt) return;
           try { sp.rec.start(); } catch (e) {}
@@ -562,75 +403,20 @@
     spHint.textContent = '';
   });
 
-  /* ------------------------------------------------------ 코치 프롬프트 */
-  var DEFAULT_PROMPT =
-    '너는 60초 스피치 코치야. 아래는 내가 60초 동안 말한 녹취록과 측정값이야.\n' +
-    '말 속도 {음절/분}, 추임새 {횟수}회, 쉼 비율 {퍼센트}%, 점수 {점수}점.\n\n' +
-    '[녹취록]\n' +
-    '(여기에 붙여넣기)\n\n' +
-    '다음 순서로 답해 줘.\n' +
-    '1. 첫 문장이 결론이었는지 한 줄로 평가\n' +
-    '2. 군더더기 표현을 3개만 골라 더 자연스러운 문장으로 고쳐 주기\n' +
-    '3. 같은 내용을 두괄식으로 다시 쓴 60초 대본\n' +
-    '4. 내일 연습할 30초 주제 하나와 한 줄 팁\n' +
-    '말투는 담백하게, 칭찬은 한 번만.';
-  var promptEl = $('#coachPrompt');
-  var promptState = $('#promptState');
-  var savedPrompt = store.get(K.PROMPT, '');
-  promptEl.value = savedPrompt || DEFAULT_PROMPT;
-
-  $('#savePromptBtn').addEventListener('click', function () {
-    var v = promptEl.value.trim();
-    if (!v) { toast('프롬프트가 비어 있어요'); return; }
-    store.set(K.PROMPT, v);
-    promptState.textContent = '저장했어요. 이 기기에만 남아요.';
-  });
-  $('#copyPromptBtn').addEventListener('click', function () {
-    var text = promptEl.value || '';
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(function () {
-        promptState.textContent = '복사했어요. 챗지피티에 붙여 넣으세요.';
-      }).catch(function () { promptState.textContent = '복사가 안 됐어요. 길게 눌러 복사해 주세요.'; });
-    } else {
-      promptState.textContent = '이 브라우저에서는 자동 복사가 안 돼요. 길게 눌러 복사해 주세요.';
-    }
-  });
-  $('#resetPromptBtn').addEventListener('click', function () {
-    promptEl.value = DEFAULT_PROMPT;
-    store.set(K.PROMPT, '');
-    promptState.textContent = '기본 프롬프트로 되돌렸어요.';
-  });
-
-  function toast(text) {
-    var el = document.getElementById('toast');
-    if (!el) return;
-    el.textContent = text;
-    el.classList.add('show');
-    clearTimeout(toast._t);
-    toast._t = setTimeout(function () { el.classList.remove('show'); }, 2400);
-  }
-
   /* ---------------------------------------------------------- 시작 */
   function init() {
-    renderRasa();
-    renderPsHistory();
     renderSpHistory();
-    renderPsClock(30);
     if (!SR) {
       spHint.textContent = '이 브라우저에서는 음성 인식을 지원하지 않아요. 아이폰은 사파리에서 열면 마이크를 쓸 수 있어요.';
     }
-    var lastTopic = store.get('susumu.speech.topic', '');
-    if (lastTopic) { psCurrent = lastTopic; psTopic.textContent = lastTopic; }
   }
   init();
-
-  $('#psDraw').addEventListener('click', drawTopic);
-  $('#psStart').addEventListener('click', startPs);
-  $('#psSave').addEventListener('click', savePoint);
 
   window.SusumuSpeech = {
     analyze: analyze,
     state: sp,
+    stopListen: stopEarly,
+    isListening: function () { return sp.want; },
     setTranscript: function (t) { sp.finalText = t; sp.interim = ''; sp.marks = [Date.now()]; },
     renderResult: renderResult,
     saveAnalysis: saveAnalysis

@@ -29,8 +29,7 @@
       goal: { text: '', imagine: ['', '', ''] },
       wishes: [],
       move: { checks: {}, notes: {} },
-      body: { weights: [], water: {}, supp: {} },
-      cycle: { periods: [], periodNote: '', goldNote: '' }
+      body: { weights: [], water: {}, supp: {} }
     };
     var raw = null;
     try { raw = JSON.parse(localStorage.getItem(K) || 'null'); } catch (e) {}
@@ -40,8 +39,7 @@
       goal: Object.assign(base.goal, raw.goal || {}),
       wishes: Array.isArray(raw.wishes) ? raw.wishes : [],
       move: Object.assign(base.move, raw.move || {}),
-      body: Object.assign(base.body, raw.body || {}),
-      cycle: Object.assign(base.cycle, raw.cycle || {})
+      body: Object.assign(base.body, raw.body || {})
     };
   }
   function save() {
@@ -58,7 +56,7 @@
 
   /* ------------------------------------------------------------- 서브탭 */
   var subTabs = $$('.subTab');
-  var subPanes = { goal: $('#hpGoal'), move: $('#hpMove'), body: $('#hpBody'), cycle: $('#hpCycle') };
+  var subPanes = { goal: $('#hpGoal'), move: $('#hpMove'), body: $('#hpBody') };
   function showSub(name) {
     subTabs.forEach(function (t) {
       var on = t.dataset.sub === name;
@@ -368,83 +366,6 @@
     });
   }
 
-  /* ------------------------------------------------------------ 생리주기 */
-  function renderCycle() {
-    var periods = (state.cycle.periods || []).slice().sort(function (a, b) { return a < b ? 1 : -1; });
-    var list = $('#cycleList');
-    list.innerHTML = '';
-    $('#cycleEmpty').hidden = periods.length > 0;
-
-    var gaps = [];
-    for (var i = 0; i < periods.length - 1; i++) {
-      var g = daysBetween(periods[i + 1], periods[i]);
-      if (g > 10 && g < 90) gaps.push(g);
-    }
-    var avg = gaps.length ? Math.round(gaps.reduce(function (a, b) { return a + b; }, 0) / gaps.length) : 0;
-
-    if (periods.length) {
-      var lastD = parseDay(periods[0]);
-      var since = daysBetween(periods[0], todayKey());
-      var msg = '마지막 시작 ' + dateLabel(periods[0]) + ' · ' + since + '일 전';
-      if (avg) {
-        var next = new Date(lastD);
-        next.setDate(lastD.getDate() + avg);
-        var left = daysBetween(todayKey(), todayKey(next));
-        msg += '<br>평균 주기 ' + avg + '일 · 다음 예상 ' + (next.getMonth() + 1) + '/' + next.getDate() +
-          (left >= 0 ? ' (' + left + '일 뒤)' : ' (' + (-left) + '일 지남)');
-      } else {
-        msg += '<br>3회가 쌓이면 평균 주기를 계산해요.';
-      }
-      $('#cycleStat').innerHTML = msg;
-    } else {
-      $('#cycleStat').textContent = '시작일을 하나만 넣어도 다음 예상일을 잡아 둘게요.';
-    }
-
-    periods.forEach(function (p, idx) {
-      var li = document.createElement('li');
-      var b = document.createElement('b');
-      b.textContent = dateLabel(p);
-      var small = document.createElement('small');
-      var nextP = periods[idx - 1];
-      small.textContent = nextP ? '주기 ' + daysBetween(p, nextP) + '일' : '첫 기록';
-      var del = document.createElement('button');
-      del.type = 'button';
-      del.className = 'spDel';
-      del.textContent = '삭제';
-      del.addEventListener('click', function () {
-        state.cycle.periods = state.cycle.periods.filter(function (x) { return x !== p; });
-        save();
-        renderCycle();
-      });
-      li.appendChild(b);
-      li.appendChild(small);
-      li.appendChild(del);
-      list.appendChild(li);
-    });
-
-    $('#cycleDate').max = todayKey();
-  }
-  $('#cycleAddBtn').addEventListener('click', function () {
-    var v = $('#cycleDate').value;
-    if (!v) { toast('시작일을 골라 주세요'); return; }
-    state.cycle.periods = state.cycle.periods || [];
-    if (state.cycle.periods.indexOf(v) < 0) state.cycle.periods.push(v);
-    save();
-    renderCycle();
-    $('#cycleDate').value = '';
-  });
-  var periodNote = $('#cyclePeriodNote');
-  var goldNote = $('#cycleGoldNote');
-  periodNote.value = state.cycle.periodNote || '';
-  goldNote.value = state.cycle.goldNote || '';
-  $('#cycleNoteSave').addEventListener('click', function () {
-    state.cycle.periodNote = periodNote.value;
-    state.cycle.goldNote = goldNote.value;
-    save();
-    $('#cycleNoteSaved').textContent = '저장했어요';
-    setTimeout(function () { $('#cycleNoteSaved').textContent = ''; }, 1800);
-  });
-
   /* --------------------------------------------------------------- 시작 */
   function init() {
     var saved = 'goal';
@@ -456,10 +377,6 @@
     renderWeight();
     renderWater();
     renderSupp();
-    renderCycle();
-    var d = new Date();
-    $('#cycleDate').max = todayKey();
-    $('#cycleDate').value = '';
     // 주 단위가 바뀌면 다시 그려요
     setInterval(function () {
       var key = weekDates().join(',');
@@ -468,5 +385,5 @@
   }
   init();
 
-  window.SusumuHealth = { state: state, save: save, render: function () { renderWishes(); renderWeek(); renderWeight(); renderWater(); renderSupp(); renderCycle(); } };
+  window.SusumuHealth = { state: state, save: save, render: function () { renderWishes(); renderWeek(); renderWeight(); renderWater(); renderSupp(); } };
 })();
