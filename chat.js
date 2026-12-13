@@ -644,6 +644,13 @@
             : code === 'network' ? '음성 인식은 인터넷이 필요해요. 연결을 확인해 주세요.'
               : '듣는 중에 문제가 생겼어요. 다시 눌러 주세요.';
         showHint(msg);
+        if (code === 'not-allowed' || code === 'service-not-allowed' || code === 'audio-capture' || code === 'network') {
+          listen.want = false;
+          clearSilence();
+          setListening(false);
+          setChip(state.messages.length ? '대화 중' : '준비', 1500);
+          try { if (listen.rec) listen.rec.stop(); } catch (e) {}
+        }
       };
       rec.onend = function () {
         listen.on = false;
