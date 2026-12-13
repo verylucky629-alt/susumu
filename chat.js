@@ -387,9 +387,9 @@
     var turn = state.messages.filter(function (m) { return m.r === 'me'; }).length;
     if (reacts.length === 0) {
       var soft = [
-        '말은 됐어요. 그런데 아직 안전한 말만 했습니다.',
+        '어디에나 쓸 수 있는 말입니다. 이 상황에만 맞는 말로 바꿔 보세요.',
         '좋게 들리지만 아무것도 약속하지 않은 답입니다.',
-        '어디에나 쓸 수 있는 말입니다. 이 상황에만 맞는 말로 바꿔 보세요.'
+        '설명은 충분합니다. 그런데 당신이 실제로 할 행동은 아직 안 나왔습니다.'
       ];
       reacts.push(soft[(turn - 1) % soft.length]);
     }
