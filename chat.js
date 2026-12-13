@@ -382,7 +382,7 @@
     if (/잘 모르겠|모르겠|아마|어쩌면|그냥/.test(t)) reacts.push('확신이 안 읽혀요. "그냥"과 "잘 모르겠다"를 빼고 지금 아는 것만 다시 말해 보세요.');
     if ((t.match(/음|어 |약간/g) || []).length >= 3) reacts.push('추임새가 세 번 넘게 나왔어요. 문장을 끊고 숨을 한 번 쉬세요.');
     if (t.length > 130) reacts.push('말이 길어요. 핵심 한 문장으로 줄여서 다시 말해 보세요.');
-    if (/왜냐하면|때문에|근거|자료|사례|통계/.test(t)) reacts.push('근거를 붙인 건 좋아요. 그런데 그 근거가 이 사람에게도 통합니까?');
+    if (/왜냐하면|때문|거든요|라서|므로|근거|자료|사례|통계/.test(t)) reacts.push('근거를 붙인 건 좋아요. 그런데 그 근거가 이 사람에게도 통합니까?');
     if (reacts.length === 0) reacts.push('말은 됐어요. 그런데 아직 안전한 말만 했습니다.');
 
     var pool = (topicById(state.topicId) || {}).follow || GENERIC;
