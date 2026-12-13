@@ -73,7 +73,7 @@ a{color:var(--green);text-underline-offset:2px}
 .top::before{left:12px;top:58px;width:26px;height:26px;transform:rotate(-6deg)}
 .top::after{right:14px;top:62px;width:19px;height:19px;transform:rotate(8deg);opacity:.45}
 .brand{display:flex;flex-direction:column;align-items:center;text-align:center}
-.logo{width:62px;height:62px;transform:rotate(-4deg);margin-bottom:-6px}
+.logo{width:78px;height:78px;transform:rotate(-4deg);margin-bottom:-10px}
 .logo svg,.logo img{width:100%;height:100%;display:block}
 .logo img{object-fit:contain}
 .brand h1{font-family:var(--hand);font-weight:700;font-size:36px;letter-spacing:.6px;line-height:1.02}
@@ -852,7 +852,7 @@ tbody td.left{text-align:left}
   .subTab{font-size:12px;padding:7px 9px}
   .brand h1{font-size:33px}
   .brand .script{font-size:21px}
-  .logo{width:56px;height:56px}
+  .logo{width:70px;height:70px}
   .paneHead h2{font-size:25px}
 }
 
