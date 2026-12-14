@@ -1646,7 +1646,9 @@
     if (!p) return Promise.resolve();
     ntfySetPending(null);
     if (p.at * 1000 <= Date.now() + 3000) return Promise.resolve();
-    return ntfyDrop(p);
+    var done = ntfyDrop(p);
+    ntfyIdle();
+    return done;
   }
 
   function ntfyForgetPending() {
@@ -1668,7 +1670,7 @@
     if (p && p.at * 1000 > Date.now()) {
       ntfyState('다음 알림은 ' + hhmm(p.at * 1000) + '에 보낼게요.', 'on');
     } else {
-      ntfyState('토픽을 저장했어요. 시작을 누르면 끝날 시각에 알림을 예약해요.', 'on');
+      ntfyState('시작을 누르면 끝날 시각에 알림을 예약해요.', 'on');
     }
   }
 
