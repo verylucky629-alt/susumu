@@ -75,7 +75,7 @@ a{color:var(--green);text-underline-offset:2px}
 .brand{display:flex;flex-direction:column;align-items:center;text-align:center}
 .logo{width:88px;height:88px;transform:rotate(-4deg);margin-bottom:-12px}
 .logo svg,.logo img{width:100%;height:100%;display:block}
-.logo img{object-fit:contain}
+.logo img{object-fit:contain;filter:drop-shadow(0 2px 4px rgba(31,66,102,.20))}
 .brand h1{font-family:var(--hand);font-weight:700;font-size:36px;letter-spacing:.6px;line-height:1.02}
 .brand p{font-size:17px;color:var(--ink2);margin-top:0;letter-spacing:.2px}
 .brand .script{font-family:var(--script);font-size:23px;color:var(--ink);line-height:1.15;transform:rotate(-1.2deg);letter-spacing:.4px}
@@ -100,7 +100,7 @@ main{position:relative;z-index:1}
   border-radius:50%;
 }
 .avatar svg,.avatar img{width:100%;height:100%;display:block}
-.avatar img{object-fit:contain}
+.avatar img{object-fit:contain;filter:drop-shadow(0 1px 2px rgba(31,66,102,.22))}
 .bubble{
   position:relative;background:var(--paper2);
   border:1px solid var(--line);
@@ -364,7 +364,7 @@ main{position:relative;z-index:1}
   color:var(--ink);
 }
 .pendingCard:active{transform:translateY(1px)}
-.pendingCard img{width:32px;height:32px;flex:none;object-fit:contain;transform:rotate(-5deg)}
+.pendingCard img{width:32px;height:32px;flex:none;object-fit:contain;transform:rotate(-5deg);filter:drop-shadow(0 1px 1.5px rgba(31,66,102,.20))}
 .pendingText{flex:1;min-width:0}
 .pendingText b{display:block;font-family:var(--hand);font-size:14.5px;font-weight:700;line-height:1.3}
 .pendingText small{display:block;font-size:11.5px;color:var(--ink3);margin-top:1px}
@@ -374,7 +374,7 @@ main{position:relative;z-index:1}
 }
 
 .sheetHead{display:flex;align-items:center;gap:8px;margin:0 0 8px}
-.sheetHead img{width:38px;height:38px;flex:none;object-fit:contain;transform:rotate(-4deg)}
+.sheetHead img{width:38px;height:38px;flex:none;object-fit:contain;transform:rotate(-4deg);filter:drop-shadow(0 1px 2px rgba(31,66,102,.20))}
 .sheetHead h3{margin:0;padding-right:38px;flex:1}
 .voiceLead{font-family:var(--pen);font-size:16.5px;color:var(--ink2);line-height:1.45;margin:0 0 10px}
 .memoRow{display:flex;gap:8px;align-items:center}
@@ -912,7 +912,7 @@ textarea:focus-visible,input:focus-visible{outline:1.5px solid var(--green2);out
 .talkMsg{display:flex;gap:7px;align-items:flex-start;max-width:100%}
 .talkMsg.me{justify-content:flex-end}
 .talkMsg.sys{display:block}
-.talkAva{width:30px;height:30px;flex:none;object-fit:contain;margin-top:1px;transform:rotate(-5deg)}
+.talkAva{width:30px;height:30px;flex:none;object-fit:contain;margin-top:1px;transform:rotate(-5deg);filter:drop-shadow(0 1px 1.5px rgba(31,66,102,.20))}
 .talkBody{min-width:0;max-width:84%}
 .talkWho{display:block;font-family:var(--hand);font-size:11px;color:var(--ink3);margin:0 0 3px 3px}
 .talkText{
