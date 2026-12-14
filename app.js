@@ -66,7 +66,7 @@
   var K_SLUMP = 'susumu.slump.v1';
   var K_PENDING = 'susumu.pending.v1';
 
-  var settings = Object.assign({ sound: true, url: '', calendarId: '', nickname: '' }, store.get(K_SETTINGS, {}));
+  var settings = Object.assign({ sound: true, url: '', calendarId: '', nickname: '', ntfy: '' }, store.get(K_SETTINGS, {}));
   var records = [];
   var savedRecords = store.get(K_RECORDS, []);
   if (Array.isArray(savedRecords)) {
@@ -337,6 +337,10 @@
   var notiState = $('#notiState');
   var setUrl = $('#setUrl');
   var setCal = $('#setCal');
+  var setNtfy = $('#setNtfy');
+  var testNtfyBtn = $('#testNtfyBtn');
+  var makeNtfyBtn = $('#makeNtfyBtn');
+  var ntfyStateEl = $('#ntfyState');
   var testUrlBtn = $('#testUrlBtn');
   var saveSetBtn = $('#saveSetBtn');
   var gsCode = $('#gsCode');
@@ -597,6 +601,7 @@
     T.lastNudgeAt = Date.now();
     persistTimer();
     render();
+    ntfySchedule();
     say(T.mode === 'break' ? MSG.startBreak : (isSlump() ? MSG.startSlump : MSG.startFocus), { n: Math.round(T.duration / 60000) });
   }
 
@@ -606,6 +611,7 @@
     T.endAt = 0;
     persistTimer();
     render();
+    ntfyCancelPending();
     say(MSG.paused);
   }
 
@@ -618,6 +624,7 @@
     T.fired = {};
     persistTimer();
     render();
+    ntfyCancelPending();
     say(MSG.reset);
   }
 
@@ -632,6 +639,7 @@
     T.fired = {};
     persistTimer();
     render();
+    ntfyCancelPending();
     if (!quiet) say(MSG.preset);
   }
 
@@ -649,6 +657,7 @@
     T.sessionStart = 0;
     persistTimer();
     render();
+    ntfyForgetPending();
 
     var text = say(wasMode === 'break' ? MSG.completeBreak : (isSlump() ? MSG.completeSlump : MSG.completeFocus), { n: Math.round(T.duration / 60000) });
     if (!restored) {
@@ -1558,14 +1567,198 @@
     });
   }
 
+  /* ---------- 휴대폰 알림 (ntfy) ---------- */
+  /* 앱을 닫아 둬도 오도록, 30분이 끝날 시각에 ntfy 서버가 보내 주도록 예약해요.
+     공개 서버라 토픽 이름을 아는 사람은 보내고 지울 수 있어요. */
+  var NTFY_HOST = 'https://ntfy.sh';
+  var K_NTFY_PEND = 'susumu.ntfypend.v1';
+
+  function ntfyTopic() {
+    var t = (settings.ntfy || '').trim();
+    return /^[A-Za-z0-9_-]{1,64}$/.test(t) ? t : '';
+  }
+  function ntfyCleanTopic(v) {
+    return String(v || '')
+      .replace(/^\s+|\s+$/g, '')
+      .replace(/^https?:\/\/[^\/]+\/?/i, '')
+      .replace(/^\/+/, '')
+      .replace(/\s+/g, '');
+  }
+  function ntfyNewSeq() {
+    return 'timer-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
+  }
+  function ntfyPending() {
+    var p = store.get(K_NTFY_PEND, null);
+    return p && p.seq && p.at ? p : null;
+  }
+  function ntfySetPending(p) { store.set(K_NTFY_PEND, p || null); }
+
+  function ntfyCall(url, init) {
+    var ctl = null;
+    if (typeof AbortController !== 'undefined') {
+      ctl = new AbortController();
+      init.signal = ctl.signal;
+    }
+    var stop = ctl ? setTimeout(function () { ctl.abort(); }, 8000) : 0;
+    return fetch(url, init).then(function (res) {
+      if (stop) clearTimeout(stop);
+      return res.text().then(function (txt) {
+        if (!res.ok) {
+          var err = new Error('ntfy ' + res.status);
+          err.status = res.status;
+          err.body = txt;
+          throw err;
+        }
+        try { return JSON.parse(txt) || {}; } catch (e) { return {}; }
+      });
+    }, function (err) {
+      if (stop) clearTimeout(stop);
+      throw err;
+    });
+  }
+
+  /* 제목에 한글과 이모지가 들어가서 헤더 대신 JSON으로 보내요. */
+  function ntfySend(msg) {
+    var topic = ntfyTopic();
+    if (!topic) return Promise.reject(new Error('notopic'));
+    var payload = { topic: topic, message: msg.body, title: msg.title, tags: msg.tags || [], priority: 3 };
+    if (msg.seq) payload.sequence_id = msg.seq;
+    if (msg.at) payload.delay = String(msg.at);
+    if (msg.click) payload.click = msg.click;
+    return ntfyCall(NTFY_HOST, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+  }
+
+  function ntfyDrop(p) {
+    if (!p || !p.seq) return Promise.resolve();
+    var topic = p.topic || ntfyTopic();
+    if (!topic) return Promise.resolve();
+    return ntfyCall(NTFY_HOST + '/' + encodeURIComponent(topic) + '/' + encodeURIComponent(p.seq), { method: 'DELETE' })
+      .catch(function () {});
+  }
+
+  /* 아직 안 간 예약만 지워요. 이미 간 알림을 지우면 폰에서도 사라져요. */
+  function ntfyCancelPending() {
+    var p = ntfyPending();
+    if (!p) return Promise.resolve();
+    ntfySetPending(null);
+    if (p.at * 1000 <= Date.now() + 3000) return Promise.resolve();
+    return ntfyDrop(p);
+  }
+
+  function ntfyForgetPending() {
+    var p = ntfyPending();
+    if (p && p.at * 1000 <= Date.now() + 60000) ntfySetPending(null);
+  }
+
+  function ntfyState(text, cls) {
+    if (!ntfyStateEl) return;
+    ntfyStateEl.textContent = text || '';
+    ntfyStateEl.className = 'ntfyState' + (cls ? ' ' + cls : '');
+  }
+  function ntfyIdle() {
+    if (!ntfyTopic()) {
+      ntfyState('');
+      return;
+    }
+    var p = ntfyPending();
+    if (p && p.at * 1000 > Date.now()) {
+      ntfyState('다음 알림은 ' + hhmm(p.at * 1000) + '에 보낼게요.', 'on');
+    } else {
+      ntfyState('토픽을 저장했어요. 시작을 누르면 끝날 시각에 알림을 예약해요.', 'on');
+    }
+  }
+
+  function ntfySchedule() {
+    if (!ntfyTopic() || !T.running || !T.endAt) return;
+    var at = Math.floor(T.endAt / 1000);
+    if (at - Math.floor(Date.now() / 1000) < 10) return; /* 서버가 받아 주는 최소 지연은 10초예요 */
+    var mins = Math.round(T.duration / 60000);
+    var focus = T.mode !== 'break';
+    var seq = ntfyNewSeq();
+    var before = ntfyPending();
+    ntfySend({
+      seq: seq,
+      at: at,
+      title: focus ? '스스무 ' + mins + '분 완료!' : '스스무 ' + mins + '분 쉼 끝!',
+      body: focus ? '수고했어요! 오늘 한 일을 기록할 시간이에요.' : '다시 앉을 준비 됐어요? 시작 버튼만 누르면 돼요.',
+      tags: ['turtle'],
+      click: location.origin + location.pathname
+    }).then(function () {
+      ntfySetPending({ seq: seq, at: at, topic: ntfyTopic() });
+      ntfyState('휴대폰 알림을 ' + hhmm(at * 1000) + '에 보낼게요.', 'on');
+      if (before && before.seq !== seq && before.at * 1000 > Date.now() + 3000) ntfyDrop(before);
+    }).catch(function (err) {
+      if (err && err.message === 'notopic') return;
+      ntfyState('휴대폰 알림을 예약하지 못했어요. 인터넷을 확인해 주세요.', 'fail');
+      toast('휴대폰 알림을 예약하지 못했어요');
+    });
+  }
+
+  function ntfySync() {
+    if (T.running) { ntfySchedule(); return; }
+    ntfyCancelPending();
+    ntfyIdle();
+  }
+
+  if (makeNtfyBtn) {
+    makeNtfyBtn.addEventListener('click', function () {
+      var name = 'susumu-';
+      var bytes = [];
+      if (window.crypto && window.crypto.getRandomValues) {
+        var buf = new Uint8Array(5);
+        window.crypto.getRandomValues(buf);
+        for (var i = 0; i < buf.length; i++) bytes.push(buf[i]);
+      } else {
+        for (var j = 0; j < 5; j++) bytes.push(Math.floor(Math.random() * 256));
+      }
+      for (var k = 0; k < bytes.length; k++) name += ('0' + bytes[k].toString(16)).slice(-2);
+      setNtfy.value = name;
+      ntfyState('저장하고, 아이폰 ntfy 앱에서 이 이름을 구독해 주세요.', 'on');
+    });
+  }
+
+  if (testNtfyBtn) {
+    testNtfyBtn.addEventListener('click', function () {
+      var topic = ntfyCleanTopic(setNtfy.value);
+      if (!topic) { toast('토픽을 먼저 넣어 주세요'); setNtfy.focus(); return; }
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(topic)) { toast('토픽은 영문, 숫자, - _ 만 쓸 수 있어요'); setNtfy.focus(); return; }
+      var before = settings.ntfy;
+      settings.ntfy = topic;
+      testNtfyBtn.disabled = true;
+      testNtfyBtn.textContent = '보내는 중';
+      ntfySend({
+        title: '스스무 테스트 알림',
+        body: '알림이 잘 와요. 시간이 끝나면 이렇게 알려드릴게요.',
+        tags: ['turtle'],
+        click: location.origin + location.pathname
+      }).then(function () {
+        ntfyState('테스트 알림을 보냈어요. 아이폰 알림을 확인해 보세요.', 'on');
+        toast('테스트 알림을 보냈어요');
+      }).catch(function (err) {
+        ntfyState('테스트 알림을 보내지 못했어요. 토픽과 인터넷을 확인해 주세요.', 'fail');
+        toast(err && err.status === 403 ? '이 토픽은 쓸 수 없어요. 다른 이름으로 해 보세요' : '테스트 알림을 보내지 못했어요');
+      }).then(function () {
+        settings.ntfy = before;
+        testNtfyBtn.disabled = false;
+        testNtfyBtn.textContent = '테스트 알림 보내기';
+      });
+    });
+  }
+
   /* ---------- 설정 ---------- */
   function openSettings() {
     setName.value = settings.nickname || '';
     setSound.checked = !!settings.sound;
     setUrl.value = settings.url || '';
     setCal.value = settings.calendarId || '';
+    setNtfy.value = settings.ntfy || '';
     updateNoti();
     refreshSyncLink();
+    ntfyIdle();
     settingsSheet.hidden = false;
     document.body.style.overflow = 'hidden';
     loadGsCode();
@@ -1599,12 +1792,20 @@
     settings.calendarId = (setCal.value || '').trim();
     settings.sound = !!setSound.checked;
     settings.nickname = (setName.value || '').replace(/[{}]/g, '').trim().slice(0, 12);
+    var ntfy = ntfyCleanTopic(setNtfy.value);
+    if (ntfy && !/^[A-Za-z0-9_-]{1,64}$/.test(ntfy)) {
+      toast('토픽은 영문, 숫자, - _ 만 쓸 수 있어요');
+      setNtfy.focus();
+      return;
+    }
+    settings.ntfy = ntfy;
     store.set(K_SETTINGS, settings);
     updateSoundBtn();
     renderRecords();
     refreshSyncLink();
+    ntfySync();
     closeSettings();
-    toast(url ? '저장했어요. 이제 기록이 캘린더와 오가요' : '저장했어요');
+    toast(url ? '저장했어요. 이제 기록이 캘린더와 오가요' : (ntfy ? '저장했어요. 이제 휴대폰으로도 알려드려요' : '저장했어요'));
     if (settings.nickname) say(MSG.nameSaved, {});
     if (url) pullFromCalendar({ silent: true });
   });
