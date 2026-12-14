@@ -11,6 +11,7 @@ var ASSETS = [
   './manifest.webmanifest',
   './icons/turtle.svg?v=17',
   './icons/turtle.png?v=17',
+  './icons/turtle-128.png?v=17',
   './icons/icon-180.png?v=17',
   './icons/icon-192.png?v=17',
   './icons/icon-512.png?v=17',
