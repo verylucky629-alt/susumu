@@ -469,7 +469,7 @@
     try {
       new Notification('스스무', {
         body: text,
-        icon: './icons/icon-192.png?v=18',
+        icon: './icons/icon-192.png?v=19',
         tag: 'lotto-complete',
         silent: true
       });
@@ -1748,7 +1748,10 @@
         tags: ['turtle'],
         click: location.origin + location.pathname
       }).then(function () {
-        store.set(K_SETTINGS, settings);
+        /* 테스트에 성공했으니 토픽만 저장해요. 시트에 새로 적은 다른 칸은 저장 버튼을 눌러야 남아요. */
+        var saved = store.get(K_SETTINGS, {});
+        saved.ntfy = topic;
+        store.set(K_SETTINGS, saved);
         ntfyState('테스트 알림을 보냈어요. 이제 시간이 끝나면 이 토픽으로 알려드릴게요.', 'on');
         toast('테스트 알림을 보냈어요');
       }).catch(function (err) {
