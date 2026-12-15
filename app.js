@@ -469,7 +469,7 @@
     try {
       new Notification('스스무', {
         body: text,
-        icon: './icons/icon-192.png?v=17',
+        icon: './icons/icon-192.png?v=18',
         tag: 'lotto-complete',
         silent: true
       });
@@ -1577,12 +1577,15 @@
     var t = (settings.ntfy || '').trim();
     return /^[A-Za-z0-9_-]{1,64}$/.test(t) ? t : '';
   }
+  /* ntfy 앱이나 주소창에서 복사한 값을 그대로 붙여 넣어도 토픽만 남게 해요. */
   function ntfyCleanTopic(v) {
-    return String(v || '')
+    var s = String(v || '')
       .replace(/^\s+|\s+$/g, '')
+      .replace(/\s+/g, '')
       .replace(/^https?:\/\/[^\/]+\/?/i, '')
-      .replace(/^\/+/, '')
-      .replace(/\s+/g, '');
+      .replace(/^[A-Za-z0-9.-]*ntfy\.sh\/?/i, '')
+      .replace(/^\/+/, '');
+    return s.replace(/\/.*$/, '');
   }
   function ntfyNewSeq() {
     return 'timer-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
@@ -1632,12 +1635,17 @@
     });
   }
 
+  /* 예약을 지울 때는 DELETE가 아니라 GET /<토픽>/<id>/delete 를 써야 해요.
+     DELETE로 지우면 서버가 지운 것처럼 응답만 하고 예약은 그대로 와요(2026-12-15 확인). */
   function ntfyDrop(p) {
     if (!p || !p.seq) return Promise.resolve();
     var topic = p.topic || ntfyTopic();
     if (!topic) return Promise.resolve();
-    return ntfyCall(NTFY_HOST + '/' + encodeURIComponent(topic) + '/' + encodeURIComponent(p.seq), { method: 'DELETE' })
-      .catch(function () {});
+    var base = NTFY_HOST + '/' + encodeURIComponent(topic) + '/' + encodeURIComponent(p.seq);
+    return ntfyCall(base + '/delete', { method: 'GET' })
+      .catch(function () {
+        return ntfyCall(base, { method: 'DELETE' }).catch(function () {});
+      });
   }
 
   /* 아직 안 간 예약만 지워요. 이미 간 알림을 지우면 폰에서도 사라져요. */
@@ -1719,7 +1727,9 @@
       }
       for (var k = 0; k < bytes.length; k++) name += ('0' + bytes[k].toString(16)).slice(-2);
       setNtfy.value = name;
-      ntfyState('저장하고, 아이폰 ntfy 앱에서 이 이름을 구독해 주세요.', 'on');
+      copyText(name, function (ok) {
+        ntfyState(ok ? '이름을 만들고 복사했어요. 아이폰 ntfy 앱에서 붙여 넣어 구독해 주세요.' : '이름을 만들었어요. 아이폰 ntfy 앱에서 이 이름을 구독해 주세요.', 'on');
+      });
     });
   }
 
@@ -1738,13 +1748,14 @@
         tags: ['turtle'],
         click: location.origin + location.pathname
       }).then(function () {
-        ntfyState('테스트 알림을 보냈어요. 아이폰 알림을 확인해 보세요.', 'on');
+        store.set(K_SETTINGS, settings);
+        ntfyState('테스트 알림을 보냈어요. 이제 시간이 끝나면 이 토픽으로 알려드릴게요.', 'on');
         toast('테스트 알림을 보냈어요');
       }).catch(function (err) {
+        settings.ntfy = before;
         ntfyState('테스트 알림을 보내지 못했어요. 토픽과 인터넷을 확인해 주세요.', 'fail');
         toast(err && err.status === 403 ? '이 토픽은 쓸 수 없어요. 다른 이름으로 해 보세요' : '테스트 알림을 보내지 못했어요');
       }).then(function () {
-        settings.ntfy = before;
         testNtfyBtn.disabled = false;
         testNtfyBtn.textContent = '테스트 알림 보내기';
       });
@@ -1800,8 +1811,10 @@
       setNtfy.focus();
       return;
     }
+    var oldNtfy = settings.ntfy;
     settings.ntfy = ntfy;
     store.set(K_SETTINGS, settings);
+    if (oldNtfy !== ntfy) ntfyCancelPending();
     updateSoundBtn();
     renderRecords();
     refreshSyncLink();
