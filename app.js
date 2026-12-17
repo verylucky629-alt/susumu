@@ -1608,35 +1608,47 @@
     return re.test(typed) ? typed : '';
   }
 
+  /* ntfy.sh는 IP마다 무료 한도가 있어서 구글 서버 IP로 보내면 429가 섞여요.
+     웹 앱 안에서도 다시 시도하지만, 429면 웹 앱을 한 번 더 부르며 최대 3번까지 다시 보내요. */
   function ntfyRelay(action, body) {
     var url = ntfyRelayUrl();
     if (!url) return Promise.resolve(null);
-    var init = {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(Object.assign({ action: action, source: 'susumu' }, body)),
-      redirect: 'follow'
-    };
-    var ctl = null, stop = 0;
-    if (typeof AbortController !== 'undefined') {
-      ctl = new AbortController();
-      init.signal = ctl.signal;
-      stop = setTimeout(function () { ctl.abort(); }, 25000);
-    }
-    return fetch(url, init).then(function (res) {
-      if (stop) clearTimeout(stop);
-      return res.text().then(function (txt) {
-        var data = null;
-        try { data = JSON.parse(txt); } catch (e) {}
-        if (data && data.ok) return data;
-        var err = new Error((data && data.error) || ('relay ' + res.status));
-        err.status = (data && data.status) || res.status;
-        err.detail = (data && data.detail) || '';
-        throw err;
-      });
-    }, function (err) {
-      if (stop) clearTimeout(stop);
-      throw err;
+    var payload = JSON.stringify(Object.assign({ action: action, source: 'susumu' }, body));
+    return new Promise(function (resolve, reject) {
+      var tries = 0;
+      function once() {
+        tries++;
+        var init = {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: payload,
+          redirect: 'follow'
+        };
+        var ctl = null, stop = 0;
+        if (typeof AbortController !== 'undefined') {
+          ctl = new AbortController();
+          init.signal = ctl.signal;
+          stop = setTimeout(function () { ctl.abort(); }, 20000);
+        }
+        fetch(url, init).then(function (res) {
+          if (stop) clearTimeout(stop);
+          return res.text().then(function (txt) {
+            var data = null;
+            try { data = JSON.parse(txt); } catch (e) {}
+            if (data && data.ok) { resolve(data); return; }
+            var err = new Error((data && data.error) || ('relay ' + res.status));
+            err.status = (data && data.status) || res.status;
+            err.detail = (data && data.detail) || '';
+            if (err.status === 429 && tries < 3) { setTimeout(once, 800); return; }
+            reject(err);
+          });
+        }, function (err) {
+          if (stop) clearTimeout(stop);
+          if (tries < 2 && err && err.name !== 'AbortError') { setTimeout(once, 800); return; }
+          reject(err);
+        });
+      }
+      once();
     });
   }
 
