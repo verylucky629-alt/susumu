@@ -179,7 +179,7 @@
     if (m.r === 'bot') {
       var ava = document.createElement('img');
       ava.className = 'talkAva';
-      ava.src = './icons/turtle.png?v=20';
+      ava.src = './icons/turtle.png?v=21';
       ava.alt = '';
       ava.width = 30;
       ava.height = 30;
@@ -332,7 +332,7 @@
     row.className = 'talkMsg bot typingRow';
     var ava = document.createElement('img');
     ava.className = 'talkAva';
-    ava.src = './icons/turtle.png?v=20';
+    ava.src = './icons/turtle.png?v=21';
     ava.alt = '';
     ava.width = 30;
     ava.height = 30;
