@@ -1598,10 +1598,14 @@
   }
   function ntfySetPending(p) { store.set(K_NTFY_PEND, p || null); }
 
-  /* 설정에 연결해 둔 구글 웹 앱(Apps Script) 주소. 이 웹 앱이 서버 쪽에서 ntfy.sh로 대신 보내 줘요. */
+  /* 설정에 연결해 둔 구글 웹 앱(Apps Script) 주소. 이 웹 앱이 서버 쪽에서 ntfy.sh로 대신 보내 줘요.
+     설정 칸에 방금 붙여 넣은 주소(아직 저장 전)도 테스트에 쓸 수 있게 함께 봐요. */
   function ntfyRelayUrl() {
-    var u = (settings.url || '').trim();
-    return /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec/i.test(u) ? u : '';
+    var re = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec/i;
+    var saved = (settings.url || '').trim();
+    if (re.test(saved)) return saved;
+    var typed = setUrl ? (setUrl.value || '').trim() : '';
+    return re.test(typed) ? typed : '';
   }
 
   function ntfyRelay(action, body) {
