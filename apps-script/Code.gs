@@ -6,6 +6,9 @@
  *    이름 대신 캘린더 ID로 지정하려면 CALENDAR_ID에 넣어 주세요.
  * 2) 배포에서 새 배포를 누르고, 유형은 웹 앱, 실행은 나, 액세스는 모든 사용자로 배포해요.
  * 3) 나온 웹 앱 URL을 스스무 설정에 붙여 넣어요.
+ *
+ * 휴대폰 알림(ntfy)도 이 웹 앱을 거쳐 보내요. ntfy.sh는 2026년 12월 16일부터
+ * 다른 웹사이트 페이지에서 곧바로 보내는 알림을 막아서(HTTP 403), 여기서 대신 보내 줘요.
  */
 
 var CALENDAR_NAME = '로또: system';   // 이 이름의 캘린더를 써요. 비워 두면 기본 캘린더.
@@ -52,6 +55,10 @@ function doPost(e) {
       throw new Error('전달된 내용이 없어요.');
     }
     var body = JSON.parse(e.postData.contents);
+
+    // 휴대폰 알림(ntfy.sh) 중계. 브라우저 대신 이 서버 쪽에서 ntfy.sh로 보내요.
+    if (body.action === 'ntfy') return json(ntfyPublish_(body));
+    if (body.action === 'ntfyCancel') return json(ntfyCancel_(body));
 
     if (body.test) {
       var testCal = resolveCalendar_(body.calendarId);
@@ -208,6 +215,66 @@ function normalizeDate_(value) {
 
 function today_() {
   return Utilities.formatDate(new Date(), CALENDAR_TIMEZONE, 'yyyy-MM-dd');
+}
+
+/* ---------- 휴대폰 알림(ntfy.sh) 중계 ---------- */
+var NTFY_HOST = 'https://ntfy.sh';
+/* 스스무가 만드는 토픽 이름(susumu-...)만 받아요. 이 웹 앱 주소를 아는 사람이 다른 토픽으로 보내는 걸 줄이기 위해서예요. */
+var NTFY_TOPIC_PATTERN = /^susumu-[A-Za-z0-9_-]{1,57}$/;
+
+function ntfyPublish_(body) {
+  var topic = String(body.topic || '').trim();
+  if (!NTFY_TOPIC_PATTERN.test(topic)) {
+    return { ok: false, error: '토픽은 susumu- 로 시작하는 영문, 숫자, - _ 만 쓸 수 있어요.' };
+  }
+
+  var payload = {
+    topic: topic,
+    title: String(body.title || '').slice(0, 200),
+    message: String(body.message || '').slice(0, 4000),
+    tags: Array.isArray(body.tags) ? body.tags.slice(0, 5) : [],
+    priority: 3
+  };
+  var seq = String(body.sequence_id || '').trim();
+  if (/^[A-Za-z0-9_-]{1,64}$/.test(seq)) payload.sequence_id = seq;
+  var delay = String(body.delay || '').trim();
+  if (/^\d{1,12}$/.test(delay)) payload.delay = delay;
+  if (body.click) payload.click = String(body.click).slice(0, 500);
+
+  var res = UrlFetchApp.fetch(NTFY_HOST + '/', {
+    method: 'post',
+    contentType: 'application/json',
+    payload: JSON.stringify(payload),
+    muteHttpExceptions: true
+  });
+  var code = res.getResponseCode();
+  var text = res.getContentText() || '';
+  if (code < 200 || code >= 300) {
+    return { ok: false, status: code, error: 'ntfy ' + code, detail: text.slice(0, 200) };
+  }
+  var out = { ok: true, status: code };
+  try {
+    var data = JSON.parse(text);
+    if (data && data.id) out.id = data.id;
+  } catch (e) {}
+  return out;
+}
+
+function ntfyCancel_(body) {
+  var topic = String(body.topic || '').trim();
+  var seq = String(body.sequence_id || '').trim();
+  if (!NTFY_TOPIC_PATTERN.test(topic) || !/^[A-Za-z0-9_-]{1,64}$/.test(seq)) {
+    return { ok: false, error: '취소할 예약이 없어요.' };
+  }
+  var res = UrlFetchApp.fetch(
+    NTFY_HOST + '/' + encodeURIComponent(topic) + '/' + encodeURIComponent(seq) + '/delete',
+    { method: 'get', muteHttpExceptions: true }
+  );
+  var code = res.getResponseCode();
+  if (code < 200 || code >= 300) {
+    return { ok: false, status: code, error: 'ntfy ' + code, detail: String(res.getContentText() || '').slice(0, 200) };
+  }
+  return { ok: true, status: code };
 }
 
 function errorText_(err) {

@@ -469,7 +469,7 @@
     try {
       new Notification('스스무', {
         body: text,
-        icon: './icons/icon-192.png?v=19',
+        icon: './icons/icon-192.png?v=20',
         tag: 'lotto-complete',
         silent: true
       });
@@ -1569,6 +1569,8 @@
 
   /* ---------- 휴대폰 알림 (ntfy) ---------- */
   /* 앱을 닫아 둬도 오도록, 30분이 끝날 시각에 ntfy 서버가 보내 주도록 예약해요.
+     ntfy.sh는 2026년 12월 16일부터 다른 웹사이트 페이지에서 보내는 알림을 막아서(403),
+     설정에 연결해 둔 구글 웹 앱(Apps Script)을 거쳐 보내요. 웹 앱이 없을 때만 ntfy.sh로 바로 보내 봐요.
      공개 서버라 토픽 이름을 아는 사람은 보내고 지울 수 있어요. */
   var NTFY_HOST = 'https://ntfy.sh';
   var K_NTFY_PEND = 'susumu.ntfypend.v1';
@@ -1596,6 +1598,55 @@
   }
   function ntfySetPending(p) { store.set(K_NTFY_PEND, p || null); }
 
+  /* 설정에 연결해 둔 구글 웹 앱(Apps Script) 주소. 이 웹 앱이 서버 쪽에서 ntfy.sh로 대신 보내 줘요. */
+  function ntfyRelayUrl() {
+    var u = (settings.url || '').trim();
+    return /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec/i.test(u) ? u : '';
+  }
+
+  function ntfyRelay(action, body) {
+    var url = ntfyRelayUrl();
+    if (!url) return Promise.resolve(null);
+    var init = {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(Object.assign({ action: action, source: 'susumu' }, body)),
+      redirect: 'follow'
+    };
+    var ctl = null, stop = 0;
+    if (typeof AbortController !== 'undefined') {
+      ctl = new AbortController();
+      init.signal = ctl.signal;
+      stop = setTimeout(function () { ctl.abort(); }, 15000);
+    }
+    return fetch(url, init).then(function (res) {
+      if (stop) clearTimeout(stop);
+      return res.text().then(function (txt) {
+        var data = null;
+        try { data = JSON.parse(txt); } catch (e) {}
+        if (data && data.ok) return data;
+        var err = new Error((data && data.error) || ('relay ' + res.status));
+        err.status = (data && data.status) || res.status;
+        err.detail = (data && data.detail) || '';
+        throw err;
+      });
+    }, function (err) {
+      if (stop) clearTimeout(stop);
+      throw err;
+    });
+  }
+
+  /* 실패 상태 문구 뒤에 붙일 짧은 기술 상세. 예: (ntfy 403 blocked), (Load failed) */
+  function ntfyErrNote(err) {
+    var s = '';
+    if (err && err.name === 'AbortError') s = 'timeout';
+    else if (err && err.status && err.status >= 400) s = 'ntfy ' + err.status;
+    else if (err && err.message) s = String(err.message);
+    if (err && err.detail) s += (s ? ' ' : '') + String(err.detail);
+    s = s.replace(/\s+/g, ' ').trim().slice(0, 80);
+    return s ? ' (' + s + ')' : '';
+  }
+
   function ntfyCall(url, init) {
     var ctl = null;
     if (typeof AbortController !== 'undefined') {
@@ -1620,7 +1671,8 @@
     });
   }
 
-  /* 제목에 한글과 이모지가 들어가서 헤더 대신 JSON으로 보내요. */
+  /* 제목에 한글과 이모지가 들어가서 헤더 대신 JSON으로 보내요.
+     구글 웹 앱이 연결돼 있으면 그쪽(서버)에서 ntfy.sh로 보내고, 없으면 예전처럼 브라우저에서 바로 보내 봐요. */
   function ntfySend(msg) {
     var topic = ntfyTopic();
     if (!topic) return Promise.reject(new Error('notopic'));
@@ -1628,6 +1680,7 @@
     if (msg.seq) payload.sequence_id = msg.seq;
     if (msg.at) payload.delay = String(msg.at);
     if (msg.click) payload.click = msg.click;
+    if (ntfyRelayUrl()) return ntfyRelay('ntfy', payload);
     return ntfyCall(NTFY_HOST, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1641,6 +1694,9 @@
     if (!p || !p.seq) return Promise.resolve();
     var topic = p.topic || ntfyTopic();
     if (!topic) return Promise.resolve();
+    if (ntfyRelayUrl()) {
+      return ntfyRelay('ntfyCancel', { topic: topic, sequence_id: p.seq }).catch(function () {});
+    }
     var base = NTFY_HOST + '/' + encodeURIComponent(topic) + '/' + encodeURIComponent(p.seq);
     return ntfyCall(base + '/delete', { method: 'GET' })
       .catch(function () {
@@ -1674,6 +1730,10 @@
       ntfyState('');
       return;
     }
+    if (!ntfyRelayUrl()) {
+      ntfyState('휴대폰 알림은 아래 Google Apps Script 웹 앱 URL을 연결해야 보낼 수 있어요.', 'on');
+      return;
+    }
     var p = ntfyPending();
     if (p && p.at * 1000 > Date.now()) {
       ntfyState('다음 알림은 ' + hhmm(p.at * 1000) + '에 보낼게요.', 'on');
@@ -1684,6 +1744,10 @@
 
   function ntfySchedule() {
     if (!ntfyTopic() || !T.running || !T.endAt) return;
+    if (!ntfyRelayUrl()) {
+      ntfyState('휴대폰 알림은 아래 Google Apps Script 웹 앱 URL을 연결해야 보낼 수 있어요.', 'fail');
+      return;
+    }
     var at = Math.floor(T.endAt / 1000);
     if (at - Math.floor(Date.now() / 1000) < 10) return; /* 서버가 받아 주는 최소 지연은 10초예요 */
     var mins = Math.round(T.duration / 60000);
@@ -1703,7 +1767,7 @@
       if (before && before.seq !== seq && before.at * 1000 > Date.now() + 3000) ntfyDrop(before);
     }).catch(function (err) {
       if (err && err.message === 'notopic') return;
-      ntfyState('휴대폰 알림을 예약하지 못했어요. 인터넷을 확인해 주세요.', 'fail');
+      ntfyState('휴대폰 알림을 예약하지 못했어요. 인터넷을 확인해 주세요.' + ntfyErrNote(err), 'fail');
       toast('휴대폰 알림을 예약하지 못했어요');
     });
   }
@@ -1727,8 +1791,14 @@
       }
       for (var k = 0; k < bytes.length; k++) name += ('0' + bytes[k].toString(16)).slice(-2);
       setNtfy.value = name;
+      /* 방금 만든 토픽은 바로 저장해요. 새로고침해도 사라지지 않게요. 다른 설정 칸은 저장 버튼을 눌러야 남아요. */
+      settings.ntfy = name;
+      var made = store.get(K_SETTINGS, {});
+      made.ntfy = name;
+      store.set(K_SETTINGS, made);
       copyText(name, function (ok) {
-        ntfyState(ok ? '이름을 만들고 복사했어요. 아이폰 ntfy 앱에서 붙여 넣어 구독해 주세요.' : '이름을 만들었어요. 아이폰 ntfy 앱에서 이 이름을 구독해 주세요.', 'on');
+        var tail = ntfyRelayUrl() ? '' : ' 아래 Google Apps Script 웹 앱 URL을 연결하면 알림을 보낼 수 있어요.';
+        ntfyState((ok ? '이름을 만들고 복사했어요. 아이폰 ntfy 앱에서 붙여 넣어 구독해 주세요.' : '이름을 만들었어요. 아이폰 ntfy 앱에서 이 이름을 구독해 주세요.') + tail, 'on');
       });
     });
   }
@@ -1738,6 +1808,11 @@
       var topic = ntfyCleanTopic(setNtfy.value);
       if (!topic) { toast('토픽을 먼저 넣어 주세요'); setNtfy.focus(); return; }
       if (!/^[A-Za-z0-9_-]{1,64}$/.test(topic)) { toast('토픽은 영문, 숫자, - _ 만 쓸 수 있어요'); setNtfy.focus(); return; }
+      if (!ntfyRelayUrl()) {
+        ntfyState('휴대폰 알림은 아래 Google Apps Script 웹 앱 URL을 연결해야 보낼 수 있어요. 연결한 뒤 다시 눌러 주세요.', 'fail');
+        toast('웹 앱 URL을 먼저 연결해 주세요');
+        return;
+      }
       var before = settings.ntfy;
       settings.ntfy = topic;
       testNtfyBtn.disabled = true;
@@ -1756,7 +1831,7 @@
         toast('테스트 알림을 보냈어요');
       }).catch(function (err) {
         settings.ntfy = before;
-        ntfyState('테스트 알림을 보내지 못했어요. 토픽과 인터넷을 확인해 주세요.', 'fail');
+        ntfyState('테스트 알림을 보내지 못했어요. 토픽과 인터넷을 확인해 주세요.' + ntfyErrNote(err), 'fail');
         toast(err && err.status === 403 ? '이 토픽은 쓸 수 없어요. 다른 이름으로 해 보세요' : '테스트 알림을 보내지 못했어요');
       }).then(function () {
         testNtfyBtn.disabled = false;
@@ -1851,7 +1926,7 @@
   function loadGsCode() {
     if (gsLoaded) return;
     gsLoaded = true;
-    fetch('./apps-script/Code.gs?v=5').then(function (r) {
+    fetch('./apps-script/Code.gs?v=6').then(function (r) {
       if (!r.ok) throw new Error('missing');
       return r.text();
     }).then(function (t) {
