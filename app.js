@@ -1628,7 +1628,7 @@
         if (typeof AbortController !== 'undefined') {
           ctl = new AbortController();
           init.signal = ctl.signal;
-          stop = setTimeout(function () { ctl.abort(); }, 20000);
+          stop = setTimeout(function () { ctl.abort(); }, 30000);
         }
         fetch(url, init).then(function (res) {
           if (stop) clearTimeout(stop);
@@ -1644,7 +1644,7 @@
           });
         }, function (err) {
           if (stop) clearTimeout(stop);
-          if (tries < 2 && err && err.name !== 'AbortError') { setTimeout(once, 800); return; }
+          if (tries < 3) { setTimeout(once, 800); return; }
           reject(err);
         });
       }
