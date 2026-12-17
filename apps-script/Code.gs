@@ -241,14 +241,21 @@ function ntfyPublish_(body) {
   if (/^\d{1,12}$/.test(delay)) payload.delay = delay;
   if (body.click) payload.click = String(body.click).slice(0, 500);
 
-  var res = UrlFetchApp.fetch(NTFY_HOST + '/', {
-    method: 'post',
-    contentType: 'application/json',
-    payload: JSON.stringify(payload),
-    muteHttpExceptions: true
-  });
-  var code = res.getResponseCode();
-  var text = res.getContentText() || '';
+  /* ntfy.sh 무료 한도는 접속 IP마다 하루 250건이라, 구글 서버가 나가는 IP에서는 429가 잦아요.
+     구글은 요청마다 여러 IP로 나가서 다시 해 보면 통과할 때가 있어 몇 번 다시 시도해요. */
+  var res = null, code = 0, text = '';
+  for (var attempt = 0; attempt < 8; attempt++) {
+    if (attempt > 0) Utilities.sleep(500);
+    res = UrlFetchApp.fetch(NTFY_HOST + '/', {
+      method: 'post',
+      contentType: 'application/json',
+      payload: JSON.stringify(payload),
+      muteHttpExceptions: true
+    });
+    code = res.getResponseCode();
+    text = res.getContentText() || '';
+    if (code !== 429) break;
+  }
   if (code < 200 || code >= 300) {
     return { ok: false, status: code, error: 'ntfy ' + code, detail: text.slice(0, 200) };
   }
@@ -266,11 +273,16 @@ function ntfyCancel_(body) {
   if (!NTFY_TOPIC_PATTERN.test(topic) || !/^[A-Za-z0-9_-]{1,64}$/.test(seq)) {
     return { ok: false, error: '취소할 예약이 없어요.' };
   }
-  var res = UrlFetchApp.fetch(
-    NTFY_HOST + '/' + encodeURIComponent(topic) + '/' + encodeURIComponent(seq) + '/delete',
-    { method: 'get', muteHttpExceptions: true }
-  );
-  var code = res.getResponseCode();
+  var res = null, code = 0;
+  for (var attempt = 0; attempt < 8; attempt++) {
+    if (attempt > 0) Utilities.sleep(500);
+    res = UrlFetchApp.fetch(
+      NTFY_HOST + '/' + encodeURIComponent(topic) + '/' + encodeURIComponent(seq) + '/delete',
+      { method: 'get', muteHttpExceptions: true }
+    );
+    code = res.getResponseCode();
+    if (code !== 429) break;
+  }
   if (code < 200 || code >= 300) {
     return { ok: false, status: code, error: 'ntfy ' + code, detail: String(res.getContentText() || '').slice(0, 200) };
   }

@@ -1617,7 +1617,7 @@
     if (typeof AbortController !== 'undefined') {
       ctl = new AbortController();
       init.signal = ctl.signal;
-      stop = setTimeout(function () { ctl.abort(); }, 15000);
+      stop = setTimeout(function () { ctl.abort(); }, 25000);
     }
     return fetch(url, init).then(function (res) {
       if (stop) clearTimeout(stop);
