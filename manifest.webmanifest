@@ -1,7 +1,7 @@
 {
   "name": "스스무",
   "short_name": "스스무",
-  "description": "스스로 무언가 해내는 시간. 30분 집중 타이머와 오늘의 한 줄 기록.",
+  "description": "스스로 무언가 해내는 시간. 30분 집중 타이머와 한 줄 기록, 갈등 데이터 분리 시트.",
   "lang": "ko",
   "start_url": "./",
   "scope": "./",
@@ -11,25 +11,25 @@
   "theme_color": "#edf4fb",
   "icons": [
     {
-      "src": "./icons/icon-192.png?v=21",
+      "src": "./icons/icon-192.png?v=22",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./icons/icon-512.png?v=21",
+      "src": "./icons/icon-512.png?v=22",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./icons/icon-maskable-512.png?v=21",
+      "src": "./icons/icon-maskable-512.png?v=22",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "./icons/icon-1024.png?v=21",
+      "src": "./icons/icon-1024.png?v=22",
       "sizes": "1024x1024",
       "type": "image/png",
       "purpose": "any"

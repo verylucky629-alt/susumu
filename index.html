@@ -5,21 +5,21 @@
 <title>스스무</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#edf4fb">
-<meta name="description" content="스스로 무언가 해내는 시간. 30분 집중 타이머와 AI 티키타카 스피치, 숨은 건강 찾기.">
+<meta name="description" content="스스로 무언가 해내는 시간. 30분 집중 타이머와 AI 티키타카 스피치, 숨은 건강 찾기, 갈등 데이터 분리 시트.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="스스무">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="스스무">
-<meta name="twitter:description" content="스스로 무언가 해내는 시간. 30분 집중 타이머와 AI 티키타카 스피치, 숨은 건강 찾기.">
-<meta name="twitter:image" content="https://verylucky629-alt.github.io/susumu/icons/og-image.png?v=21">
+<meta name="twitter:description" content="스스로 무언가 해내는 시간. 30분 집중 타이머와 AI 티키타카 스피치, 숨은 건강 찾기, 갈등 데이터 분리 시트.">
+<meta name="twitter:image" content="https://verylucky629-alt.github.io/susumu/icons/og-image.png?v=22">
 <meta property="og:title" content="스스무">
-<meta property="og:description" content="스스로 무언가 해내는 시간. 30분 집중 타이머와 AI 티키타카 스피치, 숨은 건강 찾기.">
+<meta property="og:description" content="스스로 무언가 해내는 시간. 30분 집중 타이머와 AI 티키타카 스피치, 숨은 건강 찾기, 갈등 데이터 분리 시트.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="스스무">
 <meta property="og:url" content="https://verylucky629-alt.github.io/susumu/">
-<meta property="og:image" content="https://verylucky629-alt.github.io/susumu/icons/og-image.png?v=21">
+<meta property="og:image" content="https://verylucky629-alt.github.io/susumu/icons/og-image.png?v=22">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:type" content="image/png">
@@ -27,14 +27,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@300;400;700&family=Nanum+Pen+Script&family=La+Belle+Aurore&family=Caveat:wght@400;600&display=swap" rel="stylesheet">
-<link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=21">
-<link rel="apple-touch-icon" sizes="167x167" href="./icons/apple-touch-icon-167.png?v=21">
-<link rel="apple-touch-icon" sizes="152x152" href="./icons/apple-touch-icon-152.png?v=21">
-<link rel="apple-touch-icon" sizes="120x120" href="./icons/apple-touch-icon-120.png?v=21">
-<link rel="icon" type="image/svg+xml" href="./icons/turtle.svg?v=21">
-<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=21">
+<link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=22">
+<link rel="apple-touch-icon" sizes="167x167" href="./icons/apple-touch-icon-167.png?v=22">
+<link rel="apple-touch-icon" sizes="152x152" href="./icons/apple-touch-icon-152.png?v=22">
+<link rel="apple-touch-icon" sizes="120x120" href="./icons/apple-touch-icon-120.png?v=22">
+<link rel="icon" type="image/svg+xml" href="./icons/turtle.svg?v=22">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=22">
 <link rel="manifest" href="./manifest.webmanifest">
-<link rel="stylesheet" href="./style.css?v=21">
+<link rel="stylesheet" href="./style.css?v=22">
 </head>
 <body>
 <div class="paperGrain" aria-hidden="true"></div>
@@ -42,7 +42,7 @@
 <header class="top">
   <div class="brand">
     <span class="logo" aria-hidden="true">
-      <img src="./icons/turtle.png?v=21" alt="" width="104" height="104" decoding="async">
+      <img src="./icons/turtle.png?v=22" alt="" width="104" height="104" decoding="async">
     </span>
     <h1>스스무</h1>
     <p class="script">petit pas · susumu</p>
@@ -59,9 +59,10 @@
 
 <nav class="tabbar" aria-label="화면 고르기">
   <div class="tabs" role="tablist">
-    <button type="button" role="tab" class="tab on" id="tabFocus" data-tab="focus" aria-controls="paneFocus" aria-selected="true">⏱ 집중 타이머</button>
-    <button type="button" role="tab" class="tab" id="tabSpeech" data-tab="speech" aria-controls="paneSpeech" aria-selected="false">🎙 스피치 스튜디오</button>
-    <button type="button" role="tab" class="tab" id="tabHealth" data-tab="health" aria-controls="paneHealth" aria-selected="false">🌿 숨은 건강 찾기</button>
+    <button type="button" role="tab" class="tab on" id="tabFocus" data-tab="focus" aria-controls="paneFocus" aria-selected="true" aria-label="집중 타이머"><span class="tabFull" aria-hidden="true">⏱ 집중 타이머</span><span class="tabShort" aria-hidden="true">⏱ 집중</span></button>
+    <button type="button" role="tab" class="tab" id="tabSpeech" data-tab="speech" aria-controls="paneSpeech" aria-selected="false" aria-label="스피치 스튜디오"><span class="tabFull" aria-hidden="true">🎙 스피치 스튜디오</span><span class="tabShort" aria-hidden="true">🎙 스피치</span></button>
+    <button type="button" role="tab" class="tab" id="tabHealth" data-tab="health" aria-controls="paneHealth" aria-selected="false" aria-label="숨은 건강 찾기"><span class="tabFull" aria-hidden="true">🌿 숨은 건강 찾기</span><span class="tabShort" aria-hidden="true">🌿 건강</span></button>
+    <button type="button" role="tab" class="tab" id="tabConflict" data-tab="conflict" aria-controls="paneConflict" aria-selected="false" aria-label="갈등 데이터 분리 시트"><span class="tabFull" aria-hidden="true">🫧 갈등 시트</span><span class="tabShort" aria-hidden="true">🫧 갈등 시트</span></button>
   </div>
 </nav>
 
@@ -70,7 +71,7 @@
   <section class="pane" id="paneFocus" role="tabpanel" aria-labelledby="tabFocus">
     <section class="coach" id="coach">
       <div class="avatar" aria-hidden="true">
-        <img src="./icons/turtle.png?v=21" alt="" width="84" height="84" decoding="async">
+        <img src="./icons/turtle.png?v=22" alt="" width="84" height="84" decoding="async">
       </div>
       <div class="coachBody">
         <div class="bubble" id="bubble">
@@ -114,7 +115,7 @@
     </section>
 
     <button type="button" class="pendingCard" id="pendingCard" hidden>
-      <img src="./icons/turtle.png?v=21" alt="" width="32" height="32" decoding="async">
+      <img src="./icons/turtle.png?v=22" alt="" width="32" height="32" decoding="async">
       <span class="pendingText">
         <b id="pendingTitle">방금 30분, 아직 안 적었어요</b>
         <small id="pendingWhen"></small>
@@ -483,6 +484,159 @@
     </div>
 
   </section>
+
+  <!-- ============================ 탭 4: 갈등 데이터 분리 시트 ============================ -->
+  <section class="pane" id="paneConflict" role="tabpanel" aria-labelledby="tabConflict" hidden>
+    <div class="paneHead">
+      <p class="script">deux regards</p>
+      <h2>갈등 데이터 분리 시트</h2>
+      <p class="sub">내 시선과 상대 시선을 섞지 않고, 확인된 것만 적어 두는 노트예요.</p>
+    </div>
+
+    <div class="gdIntro">
+      <p>진실은 아무도 다 알 수 없어요. 내가 다룰 수 있는 건 내 시선과 상대 시선 두 칸뿐이에요. 상대의 빈칸은 추측하지 말고 모름으로 남겨 둬요.</p>
+    </div>
+
+    <section class="card paper speechCard conflictCard">
+      <div class="secHead">
+        <h3><span class="lineIco" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4.5h7.5l3.5 3.5v11.5H7z"/><path d="M14.5 4.5V8H18"/><path d="M10 12h5M10 15.5h5"/></svg></span> 1. 팩트 로그</h3>
+        <span class="chipScript">관찰</span>
+      </div>
+      <p class="cardLead">누가 맞는지 따지지 말고, 실제로 오간 말과 행동만 적어요.</p>
+
+      <label class="field first">
+        <span>날짜나 상황</span>
+        <input type="text" id="gdSituation" maxlength="120" placeholder="예: 12월 29일 저녁, 조원 단체 대화" autocomplete="off">
+      </label>
+      <label class="field">
+        <span>상대 (이름이나 관계)</span>
+        <input type="text" id="gdOther" maxlength="60" placeholder="예: 조원, 친구" autocomplete="off">
+      </label>
+      <label class="field">
+        <span>상대가 한 말이나 행동 (해석 빼고 원문)</span>
+        <textarea id="gdOtherSaid" rows="2" maxlength="1500" placeholder="들은 말, 본 행동을 그대로 적어요"></textarea>
+      </label>
+      <label class="field">
+        <span>내가 한 말이나 행동</span>
+        <textarea id="gdMeSaid" rows="2" maxlength="1500" placeholder="내가 실제로 한 말과 행동만 적어요"></textarea>
+      </label>
+    </section>
+
+    <section class="card paper speechCard conflictCard">
+      <div class="secHead">
+        <h3><span class="lineIco" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12s3.4-5.7 9-5.7 9 5.7 9 5.7-3.4 5.7-9 5.7S3 12 3 12z"/><circle cx="12" cy="12" r="2.6"/></svg></span> 2. 내 시선 칸</h3>
+        <span class="chipScript">내 데이터</span>
+      </div>
+      <p class="cardLead">오염 없이 보존할 내 감정과 감각을 적어요.</p>
+
+      <label class="field first">
+        <span>그때 내가 느낀 감정이나 감각</span>
+        <textarea id="gdMyFeel" rows="2" maxlength="1500" placeholder="예: 불편했어요. 존중받지 못한 느낌이었어요."></textarea>
+      </label>
+      <label class="field">
+        <span>이 사건과 별개로 고맙거나 괜찮았던 점</span>
+        <textarea id="gdMyGood" rows="2" maxlength="1500" placeholder="있으면 나란히 적어요. 없으면 비워 둬도 돼요."></textarea>
+      </label>
+      <p class="gdNotice"><span class="gdNoticeTag">안내</span> 낙인이나 판단 문장은 쓰지 않아요. "그러니까 저 사람은 이런 사람이다" 대신 그때 느낀 감정만 적어요.</p>
+    </section>
+
+    <section class="card paper speechCard conflictCard">
+      <div class="secHead">
+        <h3><span class="lineIco" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4.5 5h15v10.5H10l-5.5 4z"/><path d="M8 9h8M8 12.2h5"/></svg></span> 3. 상대 시선 칸</h3>
+        <span class="chipScript">확인된 것만</span>
+      </div>
+      <p class="cardLead">추측은 넣지 않고, 상대가 직접 밝힌 말만 적어요.</p>
+
+      <label class="field first">
+        <span>상대가 직접 밝힌 의도나 입장</span>
+        <textarea id="gdTheirIntent" rows="2" maxlength="1500" placeholder="상대가 직접 말한 것만 적어요."></textarea>
+      </label>
+      <label class="field">
+        <span>상대가 던진 프레임</span>
+        <textarea id="gdTheirFrame" rows="2" maxlength="1500" placeholder='예: "예민하다", "오해다"'></textarea>
+        <small>여기 적은 프레임은 진실이 아니라, 상대가 세상을 해석하는 방식이에요.</small>
+      </label>
+      <label class="field">
+        <span>아직 직접 묻지 않아 비워 둘 공백</span>
+        <textarea id="gdTheirBlank" rows="2" maxlength="1500" placeholder="여기는 비워 둬도 돼요. 복사하면 &quot;아직 모름&quot;으로 적혀요."></textarea>
+        <small>비워 두면 복사할 때 "아직 모름"으로 남아요.</small>
+      </label>
+    </section>
+
+    <section class="card paper speechCard conflictCard">
+      <div class="secHead">
+        <h3><span class="lineIco" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.2l7 2.8v5.5c0 4.2-2.8 7.2-7 9.3-4.2-2.1-7-5.1-7-9.3V6z"/><path d="M8.8 12.1l2.1 2.1 4.3-4.5"/></svg></span> 4. 통제 및 경계 체크</h3>
+        <span class="chipScript">선 지키기</span>
+      </div>
+      <p class="cardLead">내 칸에 상대 해석을 들이지 않고, 상대 칸에 내 추측을 넣지 않았는지 살펴봐요.</p>
+
+      <fieldset class="gdQ">
+        <legend>상대가 내 시선 칸에 자기 해석을 주입하려 하나요?</legend>
+        <div class="gdChoices gdTwo">
+          <label class="gdChoice"><input type="radio" name="gdInject" value="yes"><span>예</span></label>
+          <label class="gdChoice"><input type="radio" name="gdInject" value="no"><span>아니오</span></label>
+        </div>
+      </fieldset>
+      <fieldset class="gdQ">
+        <legend>내가 상대 시선 칸을 내 추측으로 채우거나 억지로 바꾸려 하나요?</legend>
+        <div class="gdChoices gdTwo">
+          <label class="gdChoice"><input type="radio" name="gdFill" value="yes"><span>예</span></label>
+          <label class="gdChoice"><input type="radio" name="gdFill" value="no"><span>아니오</span></label>
+        </div>
+      </fieldset>
+    </section>
+
+    <section class="card paper speechCard conflictCard">
+      <div class="secHead">
+        <h3><span class="lineIco" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8.5h16M4 12h10M4 15.5h13"/><path d="M18 5v14"/><path d="M16 7l2-2 2 2M16 17l2 2 2-2"/></svg></span> 5. 거리 측정 및 다음 행동</h3>
+        <span class="chipScript">거리 재기</span>
+      </div>
+      <p class="cardLead">맞고 틀림 대신, 서로 보는 나 사이의 거리를 재 봐요.</p>
+
+      <fieldset class="gdQ">
+        <legend>내가 보는 나와 상대가 보는 나의 거리</legend>
+        <div class="gdChoices gdThree">
+          <label class="gdChoice"><input type="radio" name="gdDistance" value="close"><span>가까움</span></label>
+          <label class="gdChoice"><input type="radio" name="gdDistance" value="mid"><span>보통</span></label>
+          <label class="gdChoice"><input type="radio" name="gdDistance" value="stop"><span>멈</span></label>
+        </div>
+      </fieldset>
+      <fieldset class="gdQ">
+        <legend>내가 무리하지 않고 유지할 수 있는 선에서 거리를 좁힐 수 있나요?</legend>
+        <div class="gdChoices gdTwo">
+          <label class="gdChoice"><input type="radio" name="gdNarrow" value="yes"><span>예</span></label>
+          <label class="gdChoice"><input type="radio" name="gdNarrow" value="no"><span>아니오</span></label>
+        </div>
+      </fieldset>
+      <fieldset class="gdQ">
+        <legend>결론</legend>
+        <div class="gdChoices gdStack">
+          <label class="gdChoice"><input type="radio" name="gdConclusion" value="ask"><span>직접 의도 한 번 물어보기</span></label>
+          <label class="gdChoice"><input type="radio" name="gdConclusion" value="accept"><span>빈칸으로 둔 채 거리 인정하기</span></label>
+          <label class="gdChoice"><input type="radio" name="gdConclusion" value="leave"><span>거리 두기 또는 정리하기</span></label>
+        </div>
+      </fieldset>
+
+      <div class="gdActions">
+        <button type="button" class="ghost" id="gdCopy">텍스트 복사</button>
+        <button type="button" class="primary" id="gdSave">저장</button>
+      </div>
+      <div class="gdActionFoot">
+        <span class="gdState" id="gdState">새 시트</span>
+        <button type="button" class="gdNewBtn" id="gdNew">새로 쓰기</button>
+      </div>
+      <p class="fine">적은 내용은 이 기기에 임시 저장돼요. 저장을 누르면 아래 목록에 남아요.</p>
+    </section>
+
+    <section class="card paper speechCard conflictCard">
+      <div class="secHead">
+        <h3><span class="lineIco" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 5.5h14v13H5z"/><path d="M8 9.5h8M8 12.5h8M8 15.5h5"/></svg></span> 저장한 시트</h3>
+        <span class="chipScript" id="gdCount">0</span>
+      </div>
+      <ul class="gdHist" id="gdHist"></ul>
+      <p class="empty" id="gdEmpty">아직 저장한 시트가 없어요. 하나 적고 저장을 눌러 보세요.</p>
+    </section>
+  </section>
 </main>
 
 <footer class="foot">
@@ -496,7 +650,7 @@
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
     <div class="grab" aria-hidden="true"></div>
     <div class="sheetHead">
-      <img src="./icons/turtle.png?v=21" alt="" width="38" height="38" decoding="async">
+      <img src="./icons/turtle.png?v=22" alt="" width="38" height="38" decoding="async">
       <h3 id="sheetTitle">30분 동안 뭐 하셨어요?</h3>
     </div>
 
@@ -608,10 +762,11 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="srOnly" id="live" aria-live="polite"></div>
 
-<script src="./app.js?v=21"></script>
-<script src="./tabs.js?v=21"></script>
-<script src="./speech.js?v=21"></script>
-<script src="./chat.js?v=21"></script>
-<script src="./health.js?v=21"></script>
+<script src="./app.js?v=22"></script>
+<script src="./tabs.js?v=22"></script>
+<script src="./speech.js?v=22"></script>
+<script src="./chat.js?v=22"></script>
+<script src="./health.js?v=22"></script>
+<script src="./conflict.js?v=22"></script>
 </body>
 </html>

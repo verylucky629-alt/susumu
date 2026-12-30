@@ -6,7 +6,8 @@
   var panes = {
     focus: document.getElementById('paneFocus'),
     speech: document.getElementById('paneSpeech'),
-    health: document.getElementById('paneHealth')
+    health: document.getElementById('paneHealth'),
+    conflict: document.getElementById('paneConflict')
   };
 
   function show(name, opts) {
@@ -30,11 +31,11 @@
 
   var initial = 'focus';
   var hash = (location.hash || '').replace('#', '');
-  if (hash === 'speech' || hash === 'health') initial = hash;
+  if (hash === 'speech' || hash === 'health' || hash === 'conflict') initial = hash;
   else {
     try {
       var saved = JSON.parse(localStorage.getItem(K_TAB) || '"focus"');
-      if (saved === 'speech' || saved === 'health') initial = saved;
+      if (saved === 'speech' || saved === 'health' || saved === 'conflict') initial = saved;
     } catch (e) {}
   }
   show(initial);
