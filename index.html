@@ -13,13 +13,13 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="스스무">
 <meta name="twitter:description" content="스스로 무언가 해내는 시간. 30분 집중 타이머와 AI 티키타카 스피치, 숨은 건강 찾기, 갈등 데이터 분리 시트.">
-<meta name="twitter:image" content="https://verylucky629-alt.github.io/susumu/icons/og-image.png?v=22">
+<meta name="twitter:image" content="https://verylucky629-alt.github.io/susumu/icons/og-image.png?v=23">
 <meta property="og:title" content="스스무">
 <meta property="og:description" content="스스로 무언가 해내는 시간. 30분 집중 타이머와 AI 티키타카 스피치, 숨은 건강 찾기, 갈등 데이터 분리 시트.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="스스무">
 <meta property="og:url" content="https://verylucky629-alt.github.io/susumu/">
-<meta property="og:image" content="https://verylucky629-alt.github.io/susumu/icons/og-image.png?v=22">
+<meta property="og:image" content="https://verylucky629-alt.github.io/susumu/icons/og-image.png?v=23">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:type" content="image/png">
@@ -27,14 +27,17 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@300;400;700&family=Nanum+Pen+Script&family=La+Belle+Aurore&family=Caveat:wght@400;600&display=swap" rel="stylesheet">
-<link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=22">
-<link rel="apple-touch-icon" sizes="167x167" href="./icons/apple-touch-icon-167.png?v=22">
-<link rel="apple-touch-icon" sizes="152x152" href="./icons/apple-touch-icon-152.png?v=22">
-<link rel="apple-touch-icon" sizes="120x120" href="./icons/apple-touch-icon-120.png?v=22">
-<link rel="icon" type="image/svg+xml" href="./icons/turtle.svg?v=22">
-<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=22">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/Galmuri11.woff2" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css">
+<link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=23">
+<link rel="apple-touch-icon" sizes="167x167" href="./icons/apple-touch-icon-167.png?v=23">
+<link rel="apple-touch-icon" sizes="152x152" href="./icons/apple-touch-icon-152.png?v=23">
+<link rel="apple-touch-icon" sizes="120x120" href="./icons/apple-touch-icon-120.png?v=23">
+<link rel="icon" type="image/svg+xml" href="./icons/turtle.svg?v=23">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=23">
 <link rel="manifest" href="./manifest.webmanifest">
-<link rel="stylesheet" href="./style.css?v=22">
+<link rel="stylesheet" href="./style.css?v=23">
 </head>
 <body>
 <div class="paperGrain" aria-hidden="true"></div>
@@ -42,7 +45,7 @@
 <header class="top">
   <div class="brand">
     <span class="logo" aria-hidden="true">
-      <img src="./icons/turtle.png?v=22" alt="" width="104" height="104" decoding="async">
+      <img src="./icons/turtle.png?v=23" alt="" width="104" height="104" decoding="async">
     </span>
     <h1>스스무</h1>
     <p class="script">petit pas · susumu</p>
@@ -71,7 +74,7 @@
   <section class="pane" id="paneFocus" role="tabpanel" aria-labelledby="tabFocus">
     <section class="coach" id="coach">
       <div class="avatar" aria-hidden="true">
-        <img src="./icons/turtle.png?v=22" alt="" width="84" height="84" decoding="async">
+        <img src="./icons/turtle.png?v=23" alt="" width="84" height="84" decoding="async">
       </div>
       <div class="coachBody">
         <div class="bubble" id="bubble">
@@ -115,7 +118,7 @@
     </section>
 
     <button type="button" class="pendingCard" id="pendingCard" hidden>
-      <img src="./icons/turtle.png?v=22" alt="" width="32" height="32" decoding="async">
+      <img src="./icons/turtle.png?v=23" alt="" width="32" height="32" decoding="async">
       <span class="pendingText">
         <b id="pendingTitle">방금 30분, 아직 안 적었어요</b>
         <small id="pendingWhen"></small>
@@ -132,6 +135,15 @@
 
       <ul class="recList" id="recordList"></ul>
       <p class="empty" id="emptyRecords">아직 적은 게 없어요. 타이머가 끝나면 제가 물어볼게요.</p>
+
+      <div class="learnBox" id="learnBox">
+        <div class="learnHead">
+          <h3>오늘 배운 것</h3>
+          <button type="button" class="smallBtn" id="learnAddBtn">배운 것 남기기</button>
+        </div>
+        <ul class="learnList" id="learnList"></ul>
+        <p class="learnEmpty" id="learnEmpty">아직 없어요. 공부를 저장하면 바로 물어볼게요.</p>
+      </div>
 
       <button type="button" class="copyBtn" id="copyBtn">오늘 기록 복사</button>
       <p class="syncNote" id="syncNote">설정에서 캘린더를 연결하면 기록이 자동으로 들어가요.</p>
@@ -650,11 +662,20 @@
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
     <div class="grab" aria-hidden="true"></div>
     <div class="sheetHead">
-      <img src="./icons/turtle.png?v=22" alt="" width="38" height="38" decoding="async">
+      <img src="./icons/turtle.png?v=23" alt="" width="38" height="38" decoding="async">
       <h3 id="sheetTitle">30분 동안 뭐 하셨어요?</h3>
     </div>
 
     <p class="voiceLead" id="voiceLead">마이크를 누르고 방금 한 일을 말해 주세요. 들은 대로 적어 둘게요.</p>
+
+    <div class="learnAi" id="learnAiRow" hidden>
+      <label class="learnAiToggle">
+        <span>AI로 다듬기</span>
+        <span class="switch"><input type="checkbox" id="learnAiToggle" checked><span></span></span>
+      </label>
+      <p class="learnAiNote" id="learnAiNote">켜면 말한 내용에서 핵심 용어만 남겨 한 줄로 다듬어요.</p>
+    </div>
+    <p class="learnStatus" id="learnStatus" aria-live="polite" hidden></p>
 
     <div class="memoRow">
       <input type="text" id="recMemo" maxlength="160" placeholder="예: 외래 정리하고 문제 풀었어요" autocomplete="off">
@@ -673,7 +694,7 @@
     </div>
     <div class="tags" id="tagRow" role="group" aria-label="태그"></div>
     <div class="sheetBtns">
-      <button type="button" class="ghost" data-close="1">나중에</button>
+      <button type="button" class="ghost" id="skipRecBtn" data-close="1">나중에</button>
       <button type="button" class="primary" id="saveRecBtn">저장</button>
     </div>
     <p class="calNote" id="calNote"></p>
@@ -762,11 +783,11 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="srOnly" id="live" aria-live="polite"></div>
 
-<script src="./app.js?v=22"></script>
-<script src="./tabs.js?v=22"></script>
-<script src="./speech.js?v=22"></script>
-<script src="./chat.js?v=22"></script>
-<script src="./health.js?v=22"></script>
-<script src="./conflict.js?v=22"></script>
+<script src="./app.js?v=23"></script>
+<script src="./tabs.js?v=23"></script>
+<script src="./speech.js?v=23"></script>
+<script src="./chat.js?v=23"></script>
+<script src="./health.js?v=23"></script>
+<script src="./conflict.js?v=23"></script>
 </body>
 </html>

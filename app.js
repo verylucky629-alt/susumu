@@ -65,6 +65,8 @@
   var K_TIMER = 'susumu.timer.v1';
   var K_SLUMP = 'susumu.slump.v1';
   var K_PENDING = 'susumu.pending.v1';
+  var K_LEARNED = 'susumu.learned.v1';
+  var K_LEARN_AI = 'susumu.learnai.v1';
 
   var settings = Object.assign({ sound: true, url: '', calendarId: '', nickname: '', ntfy: '' }, store.get(K_SETTINGS, {}));
   var records = [];
@@ -84,6 +86,15 @@
       return p && Number(p.startMs) > 0 && Number(p.endMs) > Number(p.startMs) &&
         p.endMs <= nowMs + 60000 && p.endMs > nowMs - 20 * 3600 * 1000;
     }).slice(-12);
+  }
+
+  /* 30분 공부 뒤에 남기는 "배운 것" 한 줄. 기록(records)과 따로 쌓아서 합계에 섞이지 않게 해요. */
+  var learned = [];
+  var savedLearned = store.get(K_LEARNED, []);
+  if (Array.isArray(savedLearned)) {
+    learned = savedLearned.filter(function (x) {
+      return x && x.id && x.date && x.text && x.start && x.end;
+    });
   }
 
   var TAGS = ['공부', '도안', '집안일', '휴식', '식사/간식'];
@@ -329,6 +340,15 @@
   var recMemo = $('#recMemo');
   var tagRow = $('#tagRow');
   var saveRecBtn = $('#saveRecBtn');
+  var recTimeRow = $('.timeRow', sheet);
+  var skipRecBtn = $('#skipRecBtn');
+  var learnAiRow = $('#learnAiRow');
+  var learnAiToggle = $('#learnAiToggle');
+  var learnAiNote = $('#learnAiNote');
+  var learnStatus = $('#learnStatus');
+  var learnList = $('#learnList');
+  var learnEmpty = $('#learnEmpty');
+  var learnAddBtn = $('#learnAddBtn');
 
   var settingsSheet = $('#settings');
   var setName = $('#setName');
@@ -469,7 +489,7 @@
     try {
       new Notification('스스무', {
         body: text,
-        icon: './icons/icon-192.png?v=22',
+        icon: './icons/icon-192.png?v=23',
         tag: 'lotto-complete',
         silent: true
       });
@@ -842,6 +862,13 @@
     '식사/간식': ['밥', '식사', '먹', '커피', '간식', '점심', '저녁', '아침']
   };
 
+  function idleVoiceLead() {
+    if (learnMode) return LEARN_LEAD;
+    return SR
+      ? '마이크를 누르고 방금 한 일을 말해 주세요. 들은 대로 적어 둘게요.'
+      : '방금 한 일을 한 줄로 적어 주세요.';
+  }
+
   function setVoiceUI(on) {
     if (!micBtn) return;
     micBtn.classList.toggle('on', on);
@@ -852,9 +879,7 @@
     if (on) {
       voiceLead.textContent = isIOS ? '듣고 있어요. 말을 마치면 알아서 멈춰요.' : '듣고 있어요. 다 말했으면 마이크를 한 번 더 눌러 주세요.';
     } else {
-      voiceLead.textContent = SR
-        ? '마이크를 누르고 방금 한 일을 말해 주세요. 들은 대로 적어 둘게요.'
-        : '방금 한 일을 한 줄로 적어 주세요.';
+      voiceLead.textContent = idleVoiceLead();
     }
   }
   function setVoiceHint(text) {
@@ -882,7 +907,7 @@
   function applyVoiceText(text) {
     if (!text) return;
     recMemo.value = text;
-    if (!tagTouched) {
+    if (!learnMode && !tagTouched) {
       var tag = suggestTag(text);
       if (tag && tag !== selectedTag && TAGS.indexOf(tag) >= 0) {
         selectedTag = tag;
@@ -1098,6 +1123,8 @@
       block = { startMs: Date.now() - T.duration, endMs: Date.now(), mode: T.mode };
     }
     currentBlock = block;
+    voice.final = ''; voice.interim = ''; voice.base = '';
+    setSheetMode('record');
     recStart.value = hhmm(block.startMs);
     recEnd.value = hhmm(block.endMs);
     recMemo.value = '';
@@ -1125,9 +1152,16 @@
     if (currentBlock) askedBlocks[blockId(currentBlock)] = 1;
     sheet.hidden = true;
     document.body.style.overflow = '';
+    learnSlot = null;
+    setSheetMode('record');
   }
   addRecordBtn.addEventListener('click', function () { openRecord({ now: true }); });
-  saveRecBtn.addEventListener('click', saveRecord);
+  if (learnAddBtn) {
+    learnAddBtn.addEventListener('click', function () { openLearned({ auto: false }); });
+  }
+  saveRecBtn.addEventListener('click', function () {
+    if (learnMode) saveLearned(); else saveRecord();
+  });
   if (calConnectBtn) {
     calConnectBtn.addEventListener('click', function () {
       closeRecord();
@@ -1143,6 +1177,7 @@
     if (m > 24 * 60) { toast('시간을 한 번 더 확인해 주세요'); return; }
     var memoText = (recMemo.value || '').trim();
     if (voice.want) memoText = voiceText() || memoText;
+    var usedVoice = !!voiceText();
     stopVoice(false);
     var rec = {
       id: 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
@@ -1162,10 +1197,19 @@
     saveRecords();
     dropPendingFor(rec);
     renderRecords();
-    closeRecord();
     say(MSG.recordSaved);
     toast(settings.url ? '기록했어요. 캘린더로 보내는 중' : '기록했어요');
     if (settings.url) syncRecord(rec);
+    if (rec.tag === '공부') {
+      // 공부 기록을 저장하면 같은 시트를 "배운 것" 질문으로 한 번 더 열어요.
+      openLearned({
+        auto: true,
+        voice: usedVoice,
+        slot: { date: rec.date, start: rec.start, end: rec.end, minutes: rec.minutes, recordId: rec.id }
+      });
+    } else {
+      closeRecord();
+    }
   }
 
   function sortRecords() {
@@ -1257,6 +1301,397 @@
     if (syncRow) syncRow.hidden = !settings.url;
   }
 
+  /* ---------- 배운 것: 공부 기록 뒤 한 줄 질문 → 캘린더 [배운 것] ---------- */
+  var LEARN_LEAD = '한 줄로 툭 말하거나 적어 주세요. (나중에 적을 수도 있어요)';
+  var LEARN_PLACEHOLDER = '예: 심방세동 항응고 기준';
+  var LEARN_AI_NOTE = '켜면 말한 내용에서 핵심 용어만 남겨 한 줄로 다듬어요.';
+  var LEARN_NO_AI = '스피치 탭 설정에 AI 키를 넣으면 핵심만 자동으로 다듬어요. 지금은 말한 내용 그대로 저장돼요.';
+  var LEARN_AI_SYSTEM = [
+    '너는 의대생 공부 기록을 한 줄로 다듬는 도우미다.',
+    '규칙:',
+    '1. 사용자가 말하거나 적은 내용에서 의학·공부 핵심 용어와 개념만 남겨 한국어 한 줄로 다시 쓴다.',
+    '2. 공백을 포함해 75자 이하로 짧게 쓴다.',
+    '3. 인사, 감탄, 군더더기, 이모지, 가운뎃점(·), 볼드(**), 롱하이픈(—, –), 따옴표, 목록 표시는 쓰지 않는다.',
+    '4. 내용을 보태거나 추측하지 않는다. 사용자가 말한 것만 요약·정리한다.',
+    '5. 한 줄만 출력한다. 요약이라거나 정리했다는 말을 앞에 붙이지 않는다.'
+  ].join('\n');
+
+  var learnMode = false;
+  var learnSlot = null;
+  var learnBusy = false;
+  var learnSeq = 0;
+
+  function persistLearned() {
+    store.set(K_LEARNED, learned);
+  }
+  function aiCfg() {
+    var ai = window.SusumuAI;
+    if (!ai || !ai.config) return null;
+    var c = ai.config();
+    return c && c.key ? c : null;
+  }
+  function learnAiPref() {
+    return store.get(K_LEARN_AI, true) !== false;
+  }
+  function setLearnStatus(text) {
+    if (!learnStatus) return;
+    learnStatus.textContent = text || '';
+    learnStatus.hidden = !text;
+  }
+  function paintLearnAI() {
+    if (!learnAiRow || !learnAiToggle || !learnAiNote) return;
+    var cfg = aiCfg();
+    if (!cfg) {
+      learnAiToggle.checked = false;
+      learnAiToggle.disabled = true;
+      learnAiNote.textContent = LEARN_NO_AI;
+      return;
+    }
+    learnAiToggle.disabled = false;
+    learnAiToggle.checked = learnAiPref();
+    learnAiNote.textContent = LEARN_AI_NOTE;
+  }
+  if (learnAiToggle) {
+    learnAiToggle.addEventListener('change', function () {
+      store.set(K_LEARN_AI, !!learnAiToggle.checked);
+    });
+  }
+
+  function setSheetMode(mode) {
+    learnMode = mode === 'learned';
+    learnSeq++;
+    learnBusy = false;
+    sheet.classList.toggle('learned', learnMode);
+    if (recTimeRow) recTimeRow.hidden = learnMode;
+    if (tagRow) tagRow.hidden = learnMode;
+    if (learnAiRow) learnAiRow.hidden = !learnMode;
+    setLearnStatus('');
+    if (saveRecBtn) {
+      saveRecBtn.disabled = false;
+      saveRecBtn.textContent = learnMode ? '캘린더에 저장' : '저장';
+    }
+    if (skipRecBtn) skipRecBtn.textContent = learnMode ? '건너뛰기' : '나중에';
+    if (recMemo) recMemo.placeholder = learnMode ? LEARN_PLACEHOLDER : '예: 외래 정리하고 문제 풀었어요';
+    if (voiceLead) voiceLead.textContent = idleVoiceLead();
+    if (learnMode) paintLearnAI();
+  }
+
+  function latestTodayRecord() {
+    var today = todayKey();
+    var best = null, study = null;
+    for (var i = 0; i < records.length; i++) {
+      var r = records[i];
+      if (r.date !== today || !r.start || !r.end) continue;
+      if (!best || r.start >= best.start) best = r;
+      if (r.tag === '공부' && (!study || r.start >= study.start)) study = r;
+    }
+    return study || best;
+  }
+  function slotFromNow() {
+    var now = new Date();
+    var s = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), now.getMinutes(), 0);
+    var e = new Date(s.getTime() + 60000);
+    return { date: todayKey(s), start: hhmm(s.getTime()), end: hhmm(e.getTime()), minutes: 1, recordId: '' };
+  }
+
+  function openLearned(opts) {
+    opts = opts || {};
+    var slot = opts.slot;
+    if (!slot) {
+      var last = latestTodayRecord();
+      slot = last
+        ? { date: last.date, start: last.start, end: last.end, minutes: last.minutes, recordId: last.id }
+        : slotFromNow();
+    }
+    learnSlot = {
+      date: slot.date || todayKey(),
+      start: slot.start,
+      end: slot.end,
+      minutes: Math.max(1, Number(slot.minutes) || 30),
+      recordId: slot.recordId || ''
+    };
+    setSheetMode('learned');
+    var n = learnSlot.minutes;
+    if (sheetTitle) sheetTitle.textContent = opts.auto ? ('방금 ' + n + '분에서 뭐 배웠어요?') : '오늘 뭐 배웠어요?';
+    recMemo.value = '';
+    setVoiceHint('');
+    updateCalNote();
+    sheet.hidden = false;
+    document.body.style.overflow = 'hidden';
+    if (opts.voice && SR) {
+      if (isIOS) startVoice();
+      else setTimeout(function () { if (!sheet.hidden && learnMode && !voice.want) startVoice(); }, 260);
+    }
+    try { recMemo.focus({ preventScroll: true }); } catch (e) {}
+  }
+
+  function stripEmoji(s) {
+    return String(s || '')
+      .replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, '')
+      .replace(/[\u2600-\u27BF\uFE0F\u200D\u2B00-\u2BFF]/g, '');
+  }
+  function cutChars(s, max) {
+    var t = String(s || '').trim();
+    if (t.length <= max) return t;
+    var cut = t.slice(0, max);
+    var sp = cut.lastIndexOf(' ');
+    if (sp >= Math.floor(max * 0.6)) cut = cut.slice(0, sp);
+    return cut.replace(/[\s,]+$/g, '').trim();
+  }
+  /* 키가 없거나 AI가 실패했을 때: 앞뒤 공백·앞머리 군말(어/음/그)을 걷어내고 80자로 잘라요. */
+  var LEARN_FILLER = /^(?:어+음*|음+어*|아+|그|어+)(?:\s*[,，]\s*|\s+)/;
+  function cleanLearnedText(raw) {
+    var s = String(raw || '').replace(/\s+/g, ' ').trim();
+    var prev;
+    do {
+      prev = s;
+      s = s.replace(LEARN_FILLER, '').trim();
+    } while (s !== prev);
+    return cutChars(s, 80);
+  }
+  /* AI가 준 한 줄에서 금지 기호·마크다운을 걷어내고 75자 이하로 맞춰요. */
+  function sanitizeLearnedLine(raw, max) {
+    var s = String(raw || '').replace(/```[a-zA-Z]*/g, ' ');
+    var lines = s.split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean);
+    s = lines.length ? lines[0] : '';
+    s = stripEmoji(s);
+    s = s.replace(/\*\*|__|`|~~/g, '');
+    s = s.replace(/^\s*(?:[-*•>]+|\d+[.)])\s*/, '');
+    s = s.replace(/^\s*["'“”‘’]+|["'“”‘’]+\s*$/g, '');
+    s = s.replace(/^\s*(?:한\s*줄\s*)?(?:요약|정리|핵심)\s*[:：]\s*/, '');
+    s = s.replace(/\s*[·ㆍ•｜|]\s*/g, ', ');
+    s = s.replace(/\s*[—–]\s*/g, ', ');
+    s = s.replace(/(?:,\s*){2,}/g, ', ');
+    s = s.replace(/\s+/g, ' ').trim();
+    s = s.replace(/^[\s,]+|[\s,]+$/g, '');
+    return cutChars(s, max || 75);
+  }
+  function refineLearned(raw, cfg) {
+    var ai = window.SusumuAI;
+    if (!ai || !ai.chat) return Promise.reject(new Error('AI 없음'));
+    return ai.chat(cfg, [
+      { role: 'system', content: LEARN_AI_SYSTEM },
+      { role: 'user', content: '원문: ' + raw }
+    ], { temperature: 0.2, maxTokens: 120, timeout: 12000 });
+  }
+
+  function afterLearn(seq, text, raw, aiUsed, wait) {
+    setTimeout(function () {
+      if (seq !== learnSeq || !learnMode) return;
+      learnBusy = false;
+      if (saveRecBtn) saveRecBtn.disabled = false;
+      commitLearned(text, raw, aiUsed);
+    }, wait);
+  }
+
+  function saveLearned() {
+    if (learnBusy) return;
+    var raw = (recMemo.value || '').trim();
+    if (voice.want) raw = voiceText() || raw;
+    if (!raw) { toast('배운 것을 한 줄 적어 주세요'); return; }
+    stopVoice(false);
+    var cfg = aiCfg();
+    var useAI = !!(cfg && learnAiPref());
+    if (!useAI) {
+      setLearnStatus('');
+      commitLearned(cleanLearnedText(raw), raw, false);
+      return;
+    }
+    var seq = ++learnSeq;
+    learnBusy = true;
+    if (saveRecBtn) { saveRecBtn.disabled = true; saveRecBtn.textContent = '다듬는 중…'; }
+    setLearnStatus('AI가 핵심만 다듬는 중이에요');
+    refineLearned(raw, cfg).then(function (line) {
+      if (seq !== learnSeq || !learnMode) return;
+      var picked = sanitizeLearnedLine(line, 75);
+      if (!picked) throw new Error('빈 응답');
+      recMemo.value = picked;
+      if (saveRecBtn) saveRecBtn.textContent = '저장할게요';
+      setLearnStatus('AI가 다듬은 한 줄이에요. 이대로 저장할게요');
+      afterLearn(seq, picked, raw, true, 700);
+    }).catch(function () {
+      if (seq !== learnSeq || !learnMode) return;
+      if (saveRecBtn) saveRecBtn.textContent = '캘린더에 저장';
+      var fallback = cleanLearnedText(raw);
+      recMemo.value = fallback;
+      setLearnStatus('AI가 응답하지 않아 말한 내용 그대로 정리했어요');
+      afterLearn(seq, fallback, raw, false, 700);
+    });
+  }
+
+  function commitLearned(text, raw, aiUsed) {
+    var slot = learnSlot || slotFromNow();
+    var date = slot.date || todayKey();
+    var line = cutChars(String(text || '').trim(), 80);
+    if (!line) line = cutChars(cleanLearnedText(raw), 80);
+    if (!line) { toast('배운 것을 한 줄 적어 주세요'); return; }
+    var item = {
+      id: 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      date: date,
+      start: slot.start,
+      end: slot.end,
+      minutes: Math.max(1, Number(slot.minutes) || 1),
+      text: line,
+      raw: String(raw || '').trim().slice(0, 160),
+      ai: !!aiUsed,
+      blockRecId: slot.recordId || '',
+      createdAt: Date.now(),
+      sync: settings.url ? 'sending' : 'local'
+    };
+    learned.push(item);
+    persistLearned();
+    renderLearned();
+    closeRecord();
+    if (settings.url) {
+      toast('배운 것을 캘린더로 보내는 중');
+      syncLearned(item);
+    } else {
+      toast('배운 것을 이 기기에 저장했어요');
+    }
+  }
+
+  function learnedPayload(it) {
+    var text = String(it.text || '').slice(0, 80);
+    return {
+      source: 'susumu',
+      id: it.id,
+      title: '[배운 것] ' + text,
+      tag: '배운 것',
+      memo: text,
+      date: it.date,
+      start: isoFromLocal(it.date, it.start, false),
+      end: isoFromLocal(it.date, it.end, hhmmToMin(it.end) < hhmmToMin(it.start)),
+      minutes: Math.max(1, Number(it.minutes) || 1),
+      calendarId: settings.calendarId || ''
+    };
+  }
+  function findLearned(id) {
+    for (var i = 0; i < learned.length; i++) if (learned[i].id === id) return learned[i];
+    return null;
+  }
+  function postLearned(it) {
+    if (!settings.url) return Promise.resolve({ status: 'local' });
+    return sendPayload(settings.url, learnedPayload(it));
+  }
+  function syncLearned(it) {
+    if (!settings.url) return;
+    it.sync = 'sending';
+    persistLearned();
+    renderLearned();
+    postLearned(it).then(function (result) {
+      var fresh = findLearned(it.id) || it;
+      fresh.sync = result.status;
+      if (result.eventId) fresh.eventId = result.eventId;
+      persistLearned();
+      renderLearned();
+      if (result.status === 'synced') toast('배운 것을 캘린더에 넣었어요');
+      else if (result.status === 'sent') toast('캘린더로 보냈어요. 결과는 확인하지 못했어요');
+      else toast('배운 것을 캘린더로 못 보냈어요');
+    });
+  }
+
+  function renderLearned() {
+    if (!learnList) return;
+    var today = todayKey();
+    var list = learned.filter(function (x) { return x.date === today; });
+    list.sort(function (a, b) {
+      if (a.start !== b.start) return a.start < b.start ? -1 : 1;
+      return (a.createdAt || 0) - (b.createdAt || 0);
+    });
+    learnList.innerHTML = '';
+    if (learnEmpty) learnEmpty.hidden = list.length > 0;
+    list.forEach(function (x) {
+      var li = document.createElement('li');
+
+      var tm = document.createElement('span');
+      tm.className = 'learnTime';
+      tm.textContent = x.start || '';
+      li.appendChild(tm);
+
+      var main = document.createElement('span');
+      main.className = 'learnMain';
+      if (x.ai) {
+        var mark = document.createElement('span');
+        mark.className = 'learnAiMark';
+        mark.textContent = 'AI';
+        main.appendChild(mark);
+      }
+      var tx = document.createElement('span');
+      tx.className = 'learnText';
+      tx.textContent = x.text;
+      main.appendChild(tx);
+      li.appendChild(main);
+
+      var end = document.createElement('span');
+      end.className = 'learnEnd';
+      if (settings.url) {
+        var badge = document.createElement('span');
+        badge.className = 'recBadge ' + (x.sync === 'synced' ? 'ok' : x.sync === 'failed' ? 'fail' : x.sync === 'sending' ? 'sending' : 'local');
+        badge.textContent = x.sync === 'synced' ? '캘린더' : x.sync === 'failed' ? '전송 실패' : x.sync === 'sending' ? '보내는 중' : x.sync === 'sent' ? '전송함' : '이 기기';
+        end.appendChild(badge);
+        if (x.sync === 'failed') {
+          var retry = document.createElement('button');
+          retry.type = 'button';
+          retry.className = 'retry';
+          retry.textContent = '다시 보내기';
+          retry.addEventListener('click', function () { syncLearned(x); });
+          end.appendChild(retry);
+        }
+      }
+      var del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'del';
+      del.textContent = '삭제';
+      del.addEventListener('click', function () {
+        var onCalendar = !!x.eventId || x.source === 'calendar';
+        learned = learned.filter(function (y) { return y.id !== x.id; });
+        persistLearned();
+        renderLearned();
+        toast(onCalendar ? '이 기기에서만 지웠어요. 캘린더 일정은 그대로예요' : '지웠어요');
+      });
+      end.appendChild(del);
+      li.appendChild(end);
+
+      learnList.appendChild(li);
+    });
+  }
+
+  /* 캘린더에서 읽어온 [배운 것] 일정은 기록 목록·합계가 아니라 이 목록으로 합쳐요. */
+  function mergeLearnedItem(start, end, minutes, text, eventId) {
+    var today = todayKey();
+    var t = cutChars(String(text || '').replace(/^\s*\[배운 것\]\s*/, '').trim(), 80);
+    if (!t) return 0;
+    var same = null;
+    for (var i = 0; i < learned.length; i++) {
+      var x = learned[i];
+      if (x.date !== today) continue;
+      if (eventId && x.eventId && x.eventId === eventId) { same = x; break; }
+      if (x.start === start && x.text === t) { same = x; break; }
+    }
+    if (same) {
+      var dirty = false;
+      if (same.sync !== 'synced') { same.sync = 'synced'; dirty = true; }
+      if (eventId && same.eventId !== eventId) { same.eventId = eventId; dirty = true; }
+      return dirty ? 1 : 0;
+    }
+    learned.push({
+      id: 'gl' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      date: today,
+      start: start,
+      end: end,
+      minutes: minutes,
+      text: t,
+      raw: t,
+      ai: false,
+      blockRecId: '',
+      createdAt: Date.now(),
+      sync: 'synced',
+      source: 'calendar',
+      eventId: eventId
+    });
+    return 1;
+  }
+
   function copyText(text, done) {
     var fallback = function () {
       var ta = document.createElement('textarea');
@@ -1327,10 +1762,8 @@
     });
   }
 
-  function postRecord(rec) {
-    var url = settings.url;
-    if (!url) return Promise.resolve({ status: 'local' });
-    return postJson(url, payloadFor(rec)).then(function (res) {
+  function sendPayload(url, payload) {
+    return postJson(url, payload).then(function (res) {
       return res.text().then(function (txt) {
         var data = null;
         try { data = JSON.parse(txt); } catch (e) {}
@@ -1343,9 +1776,14 @@
         method: 'POST',
         mode: 'no-cors',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(payloadFor(rec))
+        body: JSON.stringify(payload)
       }).then(function () { return { status: 'sent' }; }).catch(function () { return { status: 'failed' }; });
     });
+  }
+
+  function postRecord(rec) {
+    if (!settings.url) return Promise.resolve({ status: 'local' });
+    return sendPayload(settings.url, payloadFor(rec));
   }
 
   function findRecord(id) {
@@ -1413,7 +1851,7 @@
 
   function mergeCalendarItems(items) {
     var today = todayKey();
-    var added = 0, linked = 0;
+    var added = 0, linked = 0, learnedTouched = 0;
 
     (items || []).forEach(function (it) {
       if (!it || !it.start) return;
@@ -1430,6 +1868,12 @@
       var tag = String(it.tag || '').trim() || '일정';
       var memo = String(it.note != null ? it.note : title).trim();
       var eventId = String(it.id || '');
+
+      // [배운 것] 일정은 오늘 기록 목록·합계에 넣지 않아요. (합계가 두 배로 늘던 문제 방지)
+      if (tag === '배운 것' || /^\s*\[배운 것\]/.test(title)) {
+        learnedTouched += mergeLearnedItem(start, end, minutes, memo || title, eventId);
+        return;
+      }
 
       var same = null;
       for (var i = 0; i < records.length; i++) {
@@ -1463,12 +1907,16 @@
       added++;
     });
 
+    if (learnedTouched) {
+      persistLearned();
+      renderLearned();
+    }
     if (added || linked) {
       sortRecords();
       saveRecords();
       renderRecords();
     }
-    return { added: added, linked: linked };
+    return { added: added, linked: linked, learned: learnedTouched };
   }
 
   function pullFromCalendar(opts) {
@@ -2065,6 +2513,7 @@
   updateSoundBtn();
   var justLinked = applySyncParam();
   renderRecords();
+  renderLearned();
   renderPending();
   setupVoice();
   render();

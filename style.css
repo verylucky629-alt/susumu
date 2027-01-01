@@ -1109,3 +1109,135 @@ textarea:focus-visible,input:focus-visible{outline:1.5px solid var(--green2);out
   .gdHistActs{gap:7px}
   .gdActions .ghost{padding:0 12px}
 }
+
+/* ==========================================================================
+   v23: Galmuri11 도트 폰트 전면 적용, 볼드 없음
+   - 본문, 버튼, 입력창, 시트, 안내문까지 전부 Galmuri11로 바꿔요.
+   - 볼드는 전부 걷어내고(font-weight 400), 가짜 굵게(font-synthesis)도 막아요.
+   - Galmuri11은 손글씨 폰트보다 글자가 넓어서, 크기를 한 단계씩 줄여 여백과 줄맞춤을 지켜요.
+   - 입력칸은 아이폰 사파리 확대를 막으려고 16px을 유지해요.
+   ========================================================================== */
+*,*::before,*::after{
+  font-family:"Galmuri11","Apple SD Gothic Neo","Pretendard",sans-serif!important;
+  font-weight:400!important;
+  font-synthesis:none!important;
+  letter-spacing:0!important;
+}
+
+body{font-size:13px;line-height:1.55}
+
+/* 첫 화면: 코치 말풍선, 타이머, 기록 */
+.brand h1{font-size:36px}
+.brand .script{font-size:24px}
+@media (max-width:360px){.brand .script{font-size:18px}}
+.bubble p{font-size:15px}
+.toolBtn,.presets button,.tags button,.modeChip{font-size:12px}
+.cycleInfo,.totalChip,.recTime,.mins{font-size:11px}
+.time{font-size:60px}
+.hint{font-size:13px}
+.primary{font-size:17px}
+.ghost{font-size:13px}
+.slumpNote{font-size:13px}
+.secHead h2{font-size:17px}
+.smallBtn,.copyBtn,.pendingText b{font-size:12px}
+.recTag,.recMin,.recBadge,.del,.retry,.pendingText small,.syncNote,.syncState,.pendingGo{font-size:11px}
+.empty{font-size:13px}
+.recMemo{font-size:12px}
+.backPage summary{font-size:14px}
+.backPage summary span{font-size:11px}
+.textLink,.article h4{font-size:12px}
+.article h3,.support h3{font-size:18px}
+.article p,.article ol{font-size:13px}
+.support p,.shareBtn{font-size:12px}
+.supportBtn{font-size:14px}
+.fine,.foot p{font-size:11px}
+
+/* 기록 시트 */
+.sheet h3{font-size:18px}
+.sheetClose,.calConnect{font-size:12px}
+.timeRow label{font-size:11px}
+.voiceLead,.voiceState{font-size:13px}
+.voiceHint{font-size:11px}
+.calNote{font-size:12px}
+
+/* 설정 시트 */
+.setRow strong{font-size:13px}
+.setRow small,.field small,.ntfyState{font-size:11px}
+.field>span,.field .fieldLabel{font-size:12px}
+.field input[readonly]{font-size:11px}
+.copyLinkBtn,.ntfyMake,.guide summary,.guide ol{font-size:12px}
+.codeHead span,pre{font-size:11px}
+.toast{font-size:12px}
+.field textarea,.field input[type=text],.field input[type=number],.field input[type=date],
+.field select,#talkInput,.topicCustom input{font-size:16px}
+
+/* 탭 */
+.tab{font-size:12px}
+@media (max-width:340px){.tab{font-size:11px}}
+
+/* 스피치 스튜디오 */
+.paneHead .script{font-size:24px;line-height:1.3;margin-bottom:5px}
+.paneHead h2{font-size:24px}
+.paneHead .sub{font-size:13px}
+.card h3{font-size:15px}
+.cardLead{font-size:13px}
+.chipScript{font-size:14px}
+.topicChip{font-size:12px}
+.talkStart,.talkSend,.talkChip,.talkText,.talkHistBody b,.rasaMain b,.spScore,.weightList li b,.topicBox,.cycleStat,.weightNow,.coachNote{font-size:13px}
+.miniList li b,.metricTop b,.metricTop em,.metricComment,.spBody b,.wishTable td:nth-child(1),.wishTable td:nth-child(2){font-size:12px}
+.rasaMain small,.miniList li span,.scoreNum small,.metricVals,.spBody small,.spDel,.wishDel,.weekTable th.rowHead,.weightList li .delta,.cycleList li small,thead th,.talkNew,.talkHint,.talkHistBtn,.talkWho,.talkSys,.talkAuto,.talkCount,.talkHistBody small{font-size:11px}
+.talkHistDel{font-size:11px}
+.psClock{font-size:24px}
+.spClock{font-size:48px}
+.scoreNum b{font-size:36px}
+.scoreNum span{font-size:14px}
+.spLive{font-size:13px}
+.checkList li,.suppList li,.tipList li,.cycleList li,.weightList li{font-size:12px}
+.weightNow b{font-size:16px}
+
+/* 갈등 시트 */
+.gdIntro{font-size:13px}
+.gdIntro::before{font-size:12px}
+.gdNotice{font-size:12px}
+.gdNoticeTag{font-size:11px}
+.gdQ legend{font-size:12px}
+.gdChoice span{font-size:12.5px}
+.gdState,.gdNewBtn,.gdHistLoad{font-size:12px}
+.gdHistMain b{font-size:13px}
+.gdHistMeta{font-size:11px}
+.gdHistDel{font-size:11px}
+
+/* 개인정보 처리방침 */
+.legal h2{font-size:18px}
+.legal p,.legal li{font-size:13px}
+.legal .date{font-size:11px}
+.backLink{font-size:13px}
+
+/* v23: 배운 것 질문 시트(AI로 다듬기 토글) + 오늘 배운 것 목록 */
+.learnAi{
+  display:flex;flex-direction:column;gap:5px;margin:0 0 10px;padding:8px 10px;
+  border:1px dashed var(--line);border-radius:9px;background:var(--paper3);
+}
+.learnAiToggle{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;color:var(--ink2);cursor:pointer}
+.learnAiNote{font-size:11px;color:var(--ink3);line-height:1.45;margin:0}
+.learnStatus{font-size:11px;color:var(--green);line-height:1.45;margin:-4px 0 8px}
+
+.learnBox{margin-top:12px;padding-top:9px;border-top:1px dashed var(--line)}
+.learnHead{display:flex;align-items:center;gap:8px;margin-bottom:2px}
+.learnHead h3{font-family:var(--hand);font-size:14px;font-weight:400;color:var(--ink2)}
+.learnList{display:flex;flex-direction:column}
+.learnList li{
+  display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:start;
+  padding:8px 0;border-bottom:1px dashed var(--line2);
+}
+.learnList li:last-child{border-bottom:0}
+.learnTime{font-size:11px;color:var(--ink3);white-space:nowrap;padding-top:2px}
+.learnMain{min-width:0;font-size:12px;line-height:1.45;color:var(--ink)}
+.learnAiMark{
+  display:inline-block;font-size:10px;color:var(--green);
+  border:1px solid rgba(53,118,177,.38);border-radius:7px;padding:0 4px;
+  margin-right:4px;vertical-align:1px;line-height:1.4;
+}
+.learnText{overflow-wrap:anywhere}
+.learnEnd{display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+.learnEmpty{font-size:11px;color:var(--ink3);line-height:1.45;margin:4px 0 2px;text-align:left}

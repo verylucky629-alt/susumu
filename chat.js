@@ -179,7 +179,7 @@
     if (m.r === 'bot') {
       var ava = document.createElement('img');
       ava.className = 'talkAva';
-      ava.src = './icons/turtle.png?v=22';
+      ava.src = './icons/turtle.png?v=23';
       ava.alt = '';
       ava.width = 30;
       ava.height = 30;
@@ -332,7 +332,7 @@
     row.className = 'talkMsg bot typingRow';
     var ava = document.createElement('img');
     ava.className = 'talkAva';
-    ava.src = './icons/turtle.png?v=22';
+    ava.src = './icons/turtle.png?v=23';
     ava.alt = '';
     ava.width = 30;
     ava.height = 30;
@@ -467,6 +467,53 @@
           : '';
         if (!text) throw new Error('빈 응답');
         return text.replace(/^["'“”]+|["'“”]+$/g, '').slice(0, 420);
+      });
+    }).catch(function (err) {
+      clearTimeout(timer);
+      if (err && err.name === 'AbortError') throw new Error('시간 초과');
+      throw err;
+    });
+  }
+
+  /* 스피치 대화 밖에서도 같은 키·모델로 짧은 요청을 보낼 때 써요. (배운 것 한 줄 다듬기) */
+  function aiChat(cfg, messages, opts) {
+    opts = opts || {};
+    var url = cfg.provider === 'openai'
+      ? 'https://api.openai.com/v1/chat/completions'
+      : 'https://openrouter.ai/api/v1/chat/completions';
+    var headers = { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + cfg.key };
+    if (cfg.provider === 'openrouter') {
+      headers['HTTP-Referer'] = location.origin;
+      headers['X-Title'] = 'susumu';
+    }
+    var ctl = window.AbortController ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctl) ctl.abort(); }, opts.timeout || 12000);
+
+    return fetch(url, {
+      method: 'POST',
+      headers: headers,
+      signal: ctl ? ctl.signal : undefined,
+      body: JSON.stringify({
+        model: aiModelOf(cfg),
+        messages: messages,
+        temperature: opts.temperature != null ? opts.temperature : 0.2,
+        max_tokens: opts.maxTokens || 160
+      })
+    }).then(function (res) {
+      clearTimeout(timer);
+      return res.text().then(function (raw) {
+        var data = null;
+        try { data = JSON.parse(raw); } catch (e) {}
+        if (!res.ok) {
+          var reason = 'HTTP ' + res.status;
+          if (data && data.error && data.error.message) reason += ' · ' + String(data.error.message).slice(0, 90);
+          throw new Error(reason);
+        }
+        var text = data && data.choices && data.choices[0] && data.choices[0].message
+          ? String(data.choices[0].message.content || '').trim()
+          : '';
+        if (!text) throw new Error('번 응답');
+        return text;
       });
     }).catch(function (err) {
       clearTimeout(timer);
@@ -734,5 +781,13 @@
     state: function () { return state; },
     start: startTopic,
     send: sendUser
+  };
+
+  /* 배운 것 다듬기(app.js)도 스피치 탭과 같은 AI 설정(susumu.talk.ai.v1)을 써요. */
+  window.SusumuAI = {
+    config: aiConfig,
+    modelOf: function () { return aiModelOf(aiConfig()); },
+    hasKey: function () { return !!aiConfig().key; },
+    chat: aiChat
   };
 })();
