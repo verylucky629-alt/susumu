@@ -1422,3 +1422,6 @@ html{scroll-padding-top:calc(var(--safeT) + 58px)}
   .ubBtn{font-size:11.5px;padding:6px 9px}
   .gSteps{font-size:12px}
 }
+
+/* v31: 웹 앱 안 거북이 그림은 픽셀 아트라서, 확대·축소해도 픽셀 경계가 번지지 않게 또렷하게 그려요. */
+.logo img,.avatar img,.pendingHead img,.sheetHead img,.talkAva,.ubIco img{image-rendering:pixelated;image-rendering:crisp-edges}
