@@ -1,11 +1,11 @@
-/* 스스무 v28 설정 파일
+/* 스스무 v29 설정 파일
  * 여기 값 하나만 바꿔서 저장(push)하면 앱 전체에 반영돼요.
  * 비밀 키(클라이언트 시크릿)는 절대 여기에 넣지 마세요. 브라우저에 그대로 보이는 파일이에요.
  * Google 로그인은 OAuth 클라이언트 ID 하나만 있으면 되고, 시크릿은 필요 없어요.
  */
 window.SUSUMU_CONFIG = {
   /* 앱 버전. 새 버전을 낼 때 버전.json의 version과 index.html·sw.js의 ?v= 값도 같이 올려요. */
-  APP_VERSION: 'v28',
+  APP_VERSION: 'v29',
 
   /* Google Cloud Console > 사용자 인증 정보 > OAuth 클라이언트 ID(웹 애플리케이션)에서 복사한 값.
    * 예: '1234567890-abcdefg.apps.googleusercontent.com'
