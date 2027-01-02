@@ -980,16 +980,16 @@ textarea:focus-visible,input:focus-visible{outline:1.5px solid var(--green2);out
    v22: 갈등 데이터 분리 시트
    ========================================================================== */
 
-/* 탭 바: 좁은 화면에서는 네 탭을 같은 너비로 가지런히 ---------------------- */
+/* 탭 바: 좁은 화면에서는 다섯 탭을 같은 너비로 가지런히 ---------------------- */
 .tabShort{display:none}
 @media (max-width:460px){
   .tabs{
-    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
-    gap:5px;padding:0 10px;overflow:visible;
+    display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
+    gap:3px;padding:0 6px;overflow:visible;
   }
   .tab{
     display:flex;align-items:center;justify-content:center;
-    min-width:0;padding:8px 3px;font-size:12px;line-height:1.2;
+    min-width:0;padding:8px 2px;line-height:1.2;
   }
   .tabFull{display:none}
   .tabShort{display:inline}
@@ -1425,3 +1425,40 @@ html{scroll-padding-top:calc(var(--safeT) + 58px)}
 
 /* v31: 웹 앱 안 거북이 그림은 픽셀 아트라서, 확대·축소해도 픽셀 경계가 번지지 않게 또렷하게 그려요. */
 .logo img,.avatar img,.pendingHead img,.sheetHead img,.talkAva,.ubIco img{image-rendering:pixelated;image-rendering:crisp-edges}
+
+/* ==========================================================================
+   v32: 차분한 대화 연습실 (5번째 탭)
+   - 미니앱을 iframe으로 품어요. iframe 안에서 따로 스크롤되고, 안쪽 탭 바는 iframe 위에 붙어요.
+   - 높이는 탭 바 아래 남는 화면을 채워요. 좁은 화면에서는 다섯 탭이 한 줄에 들어가게 글자를 줄여요.
+   ========================================================================== */
+.calmBar{
+  max-width:520px;width:calc(100% - 28px);margin:12px auto 0;
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+}
+.calmNote{font-family:var(--pen);font-size:15px;color:var(--ink2);line-height:1.35}
+.calmOpen{
+  flex:none;font-family:var(--hand);font-size:12px;color:var(--ink2);
+  padding:6px 11px;border-radius:99px;border:1px solid var(--line);
+  background:rgba(255,255,255,.62);text-decoration:none;white-space:nowrap;
+  box-shadow:1px 1px 0 rgba(31,66,102,.05);
+}
+.calmShell{
+  max-width:520px;margin:8px auto 0;width:calc(100% - 28px);
+  border-radius:14px 8px 15px 9px;overflow:hidden;
+  border:1px solid var(--line);background:#fff;
+  box-shadow:0 6px 18px rgba(53,118,177,.12),2px 3px 0 rgba(31,66,102,.06);
+}
+.calmFrame{
+  display:block;width:100%;height:calc(100dvh - 64px);min-height:540px;
+  border:0;background:#fff;
+}
+@media (max-width:460px){
+  .tab{font-size:10.5px}
+}
+@media (max-width:360px){
+  .tab{font-size:10px}
+}
+@media (max-width:340px){
+  .tabs{gap:2px;padding:0 4px}
+  .tab{font-size:9.5px;padding:7px 1px}
+}

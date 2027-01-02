@@ -1,29 +1,35 @@
-var CACHE = 'susumu-v31';
+var CACHE = 'susumu-v32';
 var ASSETS = [
   './',
   './index.html',
-  './config.js?v=31',
-  './style.css?v=31',
-  './app.js?v=31',
-  './auth-calendar.js?v=31',
-  './tabs.js?v=31',
-  './speech.js?v=31',
-  './chat.js?v=31',
-  './health.js?v=31',
-  './conflict.js?v=31',
+  './config.js?v=32',
+  './style.css?v=32',
+  './app.js?v=32',
+  './auth-calendar.js?v=32',
+  './tabs.js?v=32',
+  './speech.js?v=32',
+  './chat.js?v=32',
+  './health.js?v=32',
+  './conflict.js?v=32',
+  './calm-talk-lab/index.html?v=32',
+  './calm-talk-lab/app.js?v=32',
+  './calm-talk-lab/data-cards.js?v=32',
+  './calm-talk-lab/data-roll.js?v=32',
+  './calm-talk-lab/data-rules.js?v=32',
+  './calm-talk-lab/data-spar.js?v=32',
   './manifest.webmanifest',
-  './icons/turtle.svg?v=31',
-  './icons/turtle.png?v=31',
-  './icons/turtle-128.png?v=31',
-  './icons/apple-touch-icon.png?v=31',
-  './icons/apple-touch-icon-167.png?v=31',
-  './icons/apple-touch-icon-152.png?v=31',
-  './icons/apple-touch-icon-120.png?v=31',
-  './icons/icon-180.png?v=31',
-  './icons/icon-192.png?v=31',
-  './icons/icon-512.png?v=31',
-  './icons/icon-maskable-512.png?v=31',
-  './icons/icon-1024.png?v=31',
+  './icons/turtle.svg?v=32',
+  './icons/turtle.png?v=32',
+  './icons/turtle-128.png?v=32',
+  './icons/apple-touch-icon.png?v=32',
+  './icons/apple-touch-icon-167.png?v=32',
+  './icons/apple-touch-icon-152.png?v=32',
+  './icons/apple-touch-icon-120.png?v=32',
+  './icons/icon-180.png?v=32',
+  './icons/icon-192.png?v=32',
+  './icons/icon-512.png?v=32',
+  './icons/icon-maskable-512.png?v=32',
+  './icons/icon-1024.png?v=32',
   './apps-script/Code.gs',
   './privacy.html'
 ];
@@ -66,7 +72,15 @@ self.addEventListener('fetch', function (e) {
         var copy = res.clone();
         caches.open(CACHE).then(function (c) { c.put(req, copy); });
         return res;
-      }).catch(function () { return caches.match('./index.html'); })
+      }).catch(function () {
+        /* 오프라인: 대화 연습실(iframe) 안 이동이면 그 안의 index.html로, 아니면 스스무 껍데기로 돌아가요. */
+        if (/\/calm-talk-lab\//.test(url.pathname)) {
+          return caches.match(req, { ignoreSearch: true }).then(function (hit) {
+            return hit || caches.match('./calm-talk-lab/index.html?v=32');
+          });
+        }
+        return caches.match('./index.html');
+      })
     );
     return;
   }

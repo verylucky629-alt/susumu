@@ -41,7 +41,7 @@
 
 ```js
 window.SUSUMU_CONFIG = {
-  APP_VERSION: 'v31',
+  APP_VERSION: 'v32',
   GOOGLE_CLIENT_ID: '1234567890-abcdefg.apps.googleusercontent.com',
   ...
 };
