@@ -14,7 +14,7 @@
   };
 
   /* ---------- 작은 도구들 ---------- */
-  var APP_VERSION = (window.SUSUMU_CONFIG && window.SUSUMU_CONFIG.APP_VERSION) || 'v29';
+  var APP_VERSION = (window.SUSUMU_CONFIG && window.SUSUMU_CONFIG.APP_VERSION) || 'v30';
   var G = window.SusumuGoogle || null;
   var UA = navigator.userAgent || '';
   var isAndroid = /Android/i.test(UA);
@@ -557,7 +557,7 @@
     try {
       new Notification('스스무', {
         body: text,
-        icon: './icons/icon-192.png?v=29',
+        icon: './icons/icon-192.png?v=30',
         tag: 'susumu-complete',
         silent: true
       });
@@ -568,8 +568,8 @@
     if (!notiSupported() || Notification.permission !== 'granted' || !document.hidden) return;
     var opts = {
       body: text,
-      icon: './icons/icon-192.png?v=29',
-      badge: './icons/icon-192.png?v=29',
+      icon: './icons/icon-192.png?v=30',
+      badge: './icons/icon-192.png?v=30',
       tag: 'susumu-complete',
       silent: true
     };
