@@ -14,6 +14,11 @@
   };
 
   /* ---------- 작은 도구들 ---------- */
+  var APP_VERSION = (window.SUSUMU_CONFIG && window.SUSUMU_CONFIG.APP_VERSION) || 'v27';
+  var G = window.SusumuGoogle || null;
+  var UA = navigator.userAgent || '';
+  var isAndroid = /Android/i.test(UA);
+  var isSamsungBrowser = /SamsungBrowser/i.test(UA);
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var pad2 = function (n) { return (n < 10 ? '0' : '') + n; };
   var CIRC = 2 * Math.PI * 132;
@@ -68,7 +73,7 @@
   var K_LEARNED = 'susumu.learned.v1';
   var K_LEARN_AI = 'susumu.learnai.v1';
 
-  var settings = Object.assign({ sound: true, url: '', calendarId: '', nickname: '', ntfy: '' }, store.get(K_SETTINGS, {}));
+  var settings = Object.assign({ sound: true, url: '', calendarId: '', nickname: '', ntfy: '', googlePopup: true }, store.get(K_SETTINGS, {}));
   var records = [];
   var savedRecords = store.get(K_RECORDS, []);
   if (Array.isArray(savedRecords)) {
@@ -385,6 +390,35 @@
   var copySyncLink = $('#copySyncLink');
   var syncLinkBox = $('#syncLinkBox');
 
+  /* Google 로그인 카드 */
+  var gCard = $('#gCard');
+  var gState = $('#gState');
+  var gPill = $('#gPill');
+  var gDesc = $('#gDesc');
+  var gUnconfigured = $('#gUnconfigured');
+  var gSignedOut = $('#gSignedOut');
+  var gSignedIn = $('#gSignedIn');
+  var gSignIn = $('#gSignIn');
+  var gWhoEmail = $('#gWhoEmail');
+  var gWhoNote = $('#gWhoNote');
+  var gCalSelect = $('#gCalSelect');
+  var gPopupSet = $('#gPopupSet');
+  var gSyncNow = $('#gSyncNow');
+  var gNewCal = $('#gNewCal');
+  var gSignOut = $('#gSignOut');
+  var gReSignIn = $('#gReSignIn');
+  var gStatus = $('#gStatus');
+  var gCopyGuide = $('#gCopyGuide');
+  /* 삼성 갤럭시 체크리스트 */
+  var galaxyCard = $('#galaxyCard');
+  var installBtn = $('#installBtn');
+  var installNote = $('#installNote');
+  /* 새 버전 배너 */
+  var updateBanner = $('#updateBanner');
+  var updateText = $('#updateText');
+  var updateApply = $('#updateApply');
+  var updateClose = $('#updateClose');
+
   /* ---------- 말하기 ---------- */
   var typeTimer = null;
   function say(list, vars) {
@@ -488,7 +522,7 @@
   function notiSupported() { return typeof window.Notification !== 'undefined'; }
   function updateNoti() {
     if (!notiSupported()) {
-      notiState.textContent = '아이폰은 홈 화면에 추가한 뒤 알림을 켤 수 있어요';
+      notiState.textContent = isIOS ? '아이폰은 홈 화면에 추가한 뒤 알림을 켤 수 있어요' : '이 브라우저는 알림을 지원하지 않아요';
       notiBtn.disabled = true;
       notiBtn.textContent = '지원 안 함';
       notiBtn.style.opacity = '.5';
@@ -519,16 +553,39 @@
       if (Notification.permission === 'granted') toast('알림을 허용했어요');
     }).catch(function () {});
   });
-  function notifyComplete(text) {
-    if (!notiSupported() || Notification.permission !== 'granted' || !document.hidden) return;
+  function legacyNotify(text) {
     try {
       new Notification('스스무', {
         body: text,
-        icon: './icons/icon-192.png?v=26',
-        tag: 'lotto-complete',
+        icon: './icons/icon-192.png?v=27',
+        tag: 'susumu-complete',
         silent: true
       });
     } catch (e) {}
+  }
+  /* 안드로이드 크롬·갤럭시는 new Notification 생성자를 막아 둬서, 서비스 워커의 showNotification으로 띄워요. */
+  function notifyComplete(text) {
+    if (!notiSupported() || Notification.permission !== 'granted' || !document.hidden) return;
+    var opts = {
+      body: text,
+      icon: './icons/icon-192.png?v=27',
+      badge: './icons/icon-192.png?v=27',
+      tag: 'susumu-complete',
+      silent: true
+    };
+    if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) {
+      navigator.serviceWorker.getRegistration().then(function (reg) {
+        if (reg && reg.showNotification) {
+          try {
+            reg.showNotification('스스무', opts).catch(function () { legacyNotify(text); });
+            return;
+          } catch (e) {}
+        }
+        legacyNotify(text);
+      }).catch(function () { legacyNotify(text); });
+      return;
+    }
+    legacyNotify(text);
   }
 
   /* ---------- 타이머 ---------- */
@@ -1369,7 +1426,12 @@
 
   function updateCalNote() {
     if (!calNote) return;
-    if (settings.url) {
+    if (googleLinked()) {
+      var gname = (G && G.calendarName && G.calendarName()) || '스스무 집중 기록';
+      calNote.textContent = '저장하면 내 Google 캘린더의 ' + gname + '에 바로 일정으로 들어가요.';
+      calNote.classList.add('on');
+      if (calConnectBtn) calConnectBtn.hidden = true;
+    } else if (settings.url) {
       var cal = (settings.calendarId || '').trim();
       calNote.textContent = '저장하면 ' + (cal || '연결한 캘린더') + '에 바로 일정으로 들어가요.';
       calNote.classList.add('on');
@@ -1502,8 +1564,8 @@
     }
     renderRecords();
     say(MSG.recordSaved);
-    toast((recTag ? recTag + ' 기록으로 적었어요' : '기록했어요') + (settings.url ? '. 캘린더로 보내는 중' : ''));
-    if (settings.url) syncRecord(rec);
+    toast((recTag ? recTag + ' 기록으로 적었어요' : '기록했어요') + (calConnected() ? '. 캘린더로 보내는 중' : ''));
+    if (calConnected()) syncRecord(rec);
     if (rec.tag === '공부') {
       // 공부 기록을 저장하면 같은 시트를 "배운 것" 질문으로 한 번 더 열어요.
       openLearned({
@@ -1564,7 +1626,7 @@
       mm.textContent = r.minutes + '분';
       end.appendChild(mm);
 
-      if (settings.url) {
+      if (calConnected()) {
         var badge = document.createElement('span');
         badge.className = 'recBadge ' + (r.sync === 'synced' ? 'ok' : r.sync === 'failed' ? 'fail' : r.sync === 'sending' ? 'sending' : 'local');
         badge.textContent = r.sync === 'synced' ? '캘린더' : r.sync === 'failed' ? '전송 실패' : r.sync === 'sending' ? '보내는 중' : r.sync === 'sent' ? '전송함' : '이 기기';
@@ -1598,11 +1660,13 @@
       recList.appendChild(li);
     });
     todayTotal.textContent = list.length ? list.length + '블록 ' + total + '분' : '0블록';
-    syncNote.textContent = settings.url
-      ? '캘린더와 연결돼 있어요. 저장하면 바로 보내고, 열 때 오늘 기록을 가져와요.'
-      : '설정에서 캘린더를 연결하면 기록이 자동으로 들어가요.';
-    syncNote.classList.toggle('on', !!settings.url);
-    if (syncRow) syncRow.hidden = !settings.url;
+    syncNote.textContent = googleLinked()
+      ? 'Google 캘린더와 연결돼 있어요. 저장하면 바로 보내고, 열 때 오늘 기록을 가져와요.'
+      : (settings.url
+        ? '캘린더와 연결돼 있어요. 저장하면 바로 보내고, 열 때 오늘 기록을 가져와요.'
+        : '설정에서 Google 로그인을 하면 기록이 내 캘린더에 자동으로 들어가요.');
+    syncNote.classList.toggle('on', calConnected());
+    if (syncRow) syncRow.hidden = !calConnected();
   }
 
   /* ---------- 배운 것: 공부 기록 뒤 한 줄 질문 → 캘린더 [배운 것] ---------- */
@@ -1840,13 +1904,13 @@
       ai: !!aiUsed,
       blockRecId: slot.recordId || '',
       createdAt: Date.now(),
-      sync: settings.url ? 'sending' : 'local'
+      sync: calConnected() ? 'sending' : 'local'
     };
     learned.push(item);
     persistLearned();
     renderLearned();
     closeRecord();
-    if (settings.url) {
+    if (calConnected()) {
       toast('배운 것을 캘린더로 보내는 중');
       syncLearned(item);
     } else {
@@ -1866,7 +1930,8 @@
       start: isoFromLocal(it.date, it.start, false),
       end: isoFromLocal(it.date, it.end, hhmmToMin(it.end) < hhmmToMin(it.start)),
       minutes: Math.max(1, Number(it.minutes) || 1),
-      calendarId: settings.calendarId || ''
+      calendarId: settings.calendarId || '',
+      eventId: it.eventId || ''
     };
   }
   function findLearned(id) {
@@ -1874,11 +1939,14 @@
     return null;
   }
   function postLearned(it) {
+    if (googleLinked()) {
+      return G.pushPayload(learnedPayload(it), { popup: settings.googlePopup !== false });
+    }
     if (!settings.url) return Promise.resolve({ status: 'local' });
     return sendPayload(settings.url, learnedPayload(it));
   }
   function syncLearned(it) {
-    if (!settings.url) return;
+    if (!calConnected()) return;
     it.sync = 'sending';
     persistLearned();
     renderLearned();
@@ -1890,6 +1958,7 @@
       renderLearned();
       if (result.status === 'synced') toast('배운 것을 캘린더에 넣었어요');
       else if (result.status === 'sent') toast('캘린더로 보냈어요. 결과는 확인하지 못했어요');
+      else if (result.error === 'auth') { toast('Google 로그인이 만료됐어요. 설정에서 다시 로그인해 주세요'); paintGoogleCard(); }
       else toast('배운 것을 캘린더로 못 보냈어요');
     });
   }
@@ -1928,7 +1997,7 @@
 
       var end = document.createElement('span');
       end.className = 'learnEnd';
-      if (settings.url) {
+      if (calConnected()) {
         var badge = document.createElement('span');
         badge.className = 'recBadge ' + (x.sync === 'synced' ? 'ok' : x.sync === 'failed' ? 'fail' : x.sync === 'sending' ? 'sending' : 'local');
         badge.textContent = x.sync === 'synced' ? '캘린더' : x.sync === 'failed' ? '전송 실패' : x.sync === 'sending' ? '보내는 중' : x.sync === 'sent' ? '전송함' : '이 기기';
@@ -2051,7 +2120,8 @@
       start: isoFromLocal(rec.date, rec.start, false),
       end: isoFromLocal(rec.date, rec.end, hhmmToMin(rec.end) < hhmmToMin(rec.start)),
       minutes: rec.minutes,
-      calendarId: settings.calendarId || ''
+      calendarId: settings.calendarId || '',
+      eventId: rec.eventId || ''
     };
     if (extra) Object.assign(p, extra);
     return p;
@@ -2086,6 +2156,9 @@
   }
 
   function postRecord(rec) {
+    if (googleLinked()) {
+      return G.pushPayload(payloadFor(rec), { popup: settings.googlePopup !== false });
+    }
     if (!settings.url) return Promise.resolve({ status: 'local' });
     return sendPayload(settings.url, payloadFor(rec));
   }
@@ -2096,7 +2169,7 @@
   }
 
   function syncRecord(rec) {
-    if (!settings.url) return;
+    if (!calConnected()) return;
     rec.sync = 'sending';
     saveRecords();
     renderRecords();
@@ -2108,6 +2181,7 @@
       renderRecords();
       if (result.status === 'synced') { say(MSG.syncOk); toast('캘린더에 넣었어요'); }
       else if (result.status === 'sent') { toast('캘린더로 보냈어요. 결과는 확인하지 못했어요'); }
+      else if (result.error === 'auth') { toast('Google 로그인이 만료됐어요. 설정에서 다시 로그인해 주세요'); paintGoogleCard(); }
       else { say(MSG.syncFail); toast('캘린더 전송이 안 됐어요'); }
     });
   }
@@ -2131,6 +2205,14 @@
   }
 
   function fetchTodayItems() {
+    if (googleLinked()) {
+      return G.pullToday().then(function (res) {
+        if (res && res.ok) return { ok: true, items: res.items || [] };
+        return { ok: false, error: (res && res.error) || 'failed' };
+      }).catch(function (e) {
+        return { ok: false, error: String((e && e.message) || e || 'failed') };
+      });
+    }
     var date = todayKey();
     var getUrl = settings.url + (settings.url.indexOf('?') >= 0 ? '&' : '?') +
       'date=' + encodeURIComponent(date) + '&t=' + Date.now();
@@ -2225,8 +2307,8 @@
 
   function pullFromCalendar(opts) {
     opts = opts || {};
-    if (!settings.url) {
-      if (!opts.silent) toast('설정에서 캘린더를 먼저 연결해 주세요');
+    if (!calConnected()) {
+      if (!opts.silent) toast('설정에서 Google 로그인을 하거나 캘린더를 연결해 주세요');
       return Promise.resolve(null);
     }
     if (pulling) return Promise.resolve(null);
@@ -2235,8 +2317,10 @@
 
     return fetchTodayItems().then(function (data) {
       if (!data || !data.ok) {
-        setSyncState('못 가져왔어요. 설정의 주소를 확인해 주세요', 'fail');
-        if (!opts.silent) toast('캘린더에서 못 가져왔어요');
+        var authFail = !!(data && data.error === 'auth');
+        setSyncState(authFail ? 'Google 로그인이 만료됐어요. 설정에서 다시 로그인해 주세요' : '못 가져왔어요. 설정의 주소를 확인해 주세요', 'fail');
+        if (authFail) paintGoogleCard();
+        if (!opts.silent) toast(authFail ? 'Google 로그인이 만료됐어요' : '캘린더에서 못 가져왔어요');
         return null;
       }
       var result = mergeCalendarItems(data.items);
@@ -2608,6 +2692,277 @@
     });
   }
 
+  /* ---------- Google 로그인 카드 ---------- */
+  function googleLinked() { return !!(G && G.isLinked && G.isLinked()); }
+  function calConnected() { return googleLinked() || !!settings.url; }
+
+  function gSetStatus(text, tone) {
+    if (!gStatus) return;
+    gStatus.textContent = text || '';
+    gStatus.className = 'gStatus' + (tone ? ' ' + tone : '');
+  }
+  function googleErrText(err) {
+    var m = String((err && err.message) || err || '');
+    if (m === 'not-configured') return 'Google 로그인이 아직 준비되지 않았어요';
+    if (m === 'popup_closed' || m === 'popup_closed_by_user' || m === 'access_denied' || m === 'user_cancel') return '로그인 창을 닫았어요. 다시 눌러 주세요';
+    if (m === 'popup_failed_to_open' || m === 'popup_blocked') return '로그인 창이 막혔어요. 팝업을 허용하고 다시 눌러 주세요';
+    if (m === 'gis-load-failed' || m === 'gis-timeout' || m === 'gis-unavailable') return 'Google 로그인 스크립트를 불러오지 못했어요. 인터넷을 확인해 주세요';
+    if (m === 'auth') return 'Google 로그인이 만료됐어요. 다시 로그인을 눌러 주세요';
+    if (m === 'network') return '인터넷에 연결하지 못했어요';
+    return 'Google 로그인을 마치지 못했어요' + (m ? ' (' + m.slice(0, 40) + ')' : '');
+  }
+
+  var googleCalLoading = false;
+  function loadGoogleCalendars() {
+    if (!G || !G.listCalendars || googleCalLoading) return Promise.resolve();
+    if (!G.tokenValid || !G.tokenValid()) return Promise.resolve();
+    googleCalLoading = true;
+    return G.listCalendars().then(function (res) {
+      googleCalLoading = false;
+      if (!gCalSelect) return;
+      if (!res || !res.ok) { gSetStatus('캘린더 목록을 불러오지 못했어요. 잠시 뒤 설정을 다시 열어 보세요.', 'fail'); return; }
+      var keep = G.calendarId ? G.calendarId() : '';
+      var keepName = G.calendarName ? G.calendarName() : '';
+      var items = res.items || [];
+      var seen = false;
+      gCalSelect.innerHTML = '';
+      items.forEach(function (c) {
+        var op = document.createElement('option');
+        op.value = c.id;
+        op.textContent = c.summary + (c.primary ? ' (기본 캘린더)' : '');
+        if (c.id === keep) seen = true;
+        gCalSelect.appendChild(op);
+      });
+      if (keep && !seen) {
+        var op2 = document.createElement('option');
+        op2.value = keep;
+        op2.textContent = (keepName || '스스무 캘린더') + ' (지금 쓰는 캘린더)';
+        gCalSelect.appendChild(op2);
+      }
+      if (keep) gCalSelect.value = keep;
+      gSetStatus(items.length ? '내 캘린더 ' + items.length + '개 중에서 기록을 넣을 캘린더를 고를 수 있어요.' : '내 캘린더 목록을 불러왔어요.', 'on');
+    }).catch(function () { googleCalLoading = false; });
+  }
+
+  function paintGoogleCard() {
+    if (!gCard) return;
+    var st;
+    try { st = (G && G.status) ? G.status() : { configured: false }; } catch (e) { st = { configured: false }; }
+    var configured = !!st.configured;
+    if (gUnconfigured) gUnconfigured.hidden = configured;
+    if (gSignedOut) gSignedOut.hidden = !configured || !!st.linked;
+    if (gSignedIn) gSignedIn.hidden = !configured || !st.linked;
+    if (gDesc) {
+      gDesc.textContent = configured
+        ? '내 Google 계정에 \'스스무 집중 기록\' 캘린더를 하나 만들어 오늘 기록을 양방향으로 맞춰요. 다른 사람의 캘린더는 건드리지 않아요.'
+        : '이 앱을 배포한 사람이 Google OAuth 클라이언트 ID를 준비하면 이 자리에서 바로 Google 로그인을 할 수 있어요.';
+    }
+    if (!configured) {
+      if (gState) gState.textContent = '클라이언트 ID 필요';
+      if (gPill) { gPill.textContent = '준비 중'; gPill.className = 'gPill off'; }
+      return;
+    }
+    if (!st.linked) {
+      if (gState) gState.textContent = '로그인 전';
+      if (gPill) { gPill.textContent = '로그인'; gPill.className = 'gPill'; }
+      return;
+    }
+    var expired = !st.tokenValid;
+    if (gWhoEmail) gWhoEmail.textContent = st.email || 'Google 계정';
+    if (gWhoNote) gWhoNote.textContent = expired ? '로그인이 1시간쯤 지나 만료됐어요' : '내 Google 캘린더에만 저장해요';
+    if (gState) gState.textContent = expired ? '다시 로그인 필요' : '연결됨';
+    if (gPill) { gPill.textContent = expired ? '만료' : '연결됨'; gPill.className = 'gPill' + (expired ? ' warn' : ' on'); }
+    if (gReSignIn) gReSignIn.hidden = !expired;
+    if (gPopupSet) gPopupSet.checked = settings.googlePopup !== false;
+    if (gSyncNow) gSyncNow.disabled = expired;
+    if (gCalSelect && st.calendarId) {
+      var found = false;
+      for (var i = 0; i < gCalSelect.options.length; i++) if (gCalSelect.options[i].value === st.calendarId) { found = true; break; }
+      if (!found) {
+        var op = document.createElement('option');
+        op.value = st.calendarId;
+        op.textContent = (st.calendarName || '스스무 캘린더') + ' (지금 쓰는 캘린더)';
+        gCalSelect.appendChild(op);
+      }
+      gCalSelect.value = st.calendarId;
+    }
+    if (st.tokenValid && !googleCalLoading && gCalSelect) {
+      var hasList = false;
+      for (var j = 0; j < gCalSelect.options.length; j++) { if (!/\(지금 쓰는 캘린더\)/.test(gCalSelect.options[j].textContent)) { hasList = true; break; } }
+      if (!hasList) loadGoogleCalendars();
+    }
+  }
+
+  function refreshGoogleUi() {
+    paintGoogleCard();
+    updateCalNote();
+    renderRecords();
+    renderLearned();
+  }
+
+  /* 연결 직후, 오늘 이 기기에만 있던 기록도 내 캘린더로 옮겨요. */
+  function pushLocalToday() {
+    if (!googleLinked()) return;
+    var today = todayKey();
+    var todo = records.filter(function (r) { return r.date === today && !r.eventId && r.sync !== 'synced' && r.sync !== 'sending'; });
+    var learnTodo = learned.filter(function (x) { return x.date === today && !x.eventId && x.sync !== 'synced' && x.sync !== 'sending'; });
+    if (!todo.length && !learnTodo.length) return;
+    var chain = Promise.resolve();
+    var done = 0;
+    todo.forEach(function (r) {
+      chain = chain.then(function () {
+        if (!googleLinked()) return;
+        r.sync = 'sending'; saveRecords(); renderRecords();
+        return postRecord(r).then(function (result) {
+          var fresh = findRecord(r.id) || r;
+          fresh.sync = result.status;
+          if (result.eventId) fresh.eventId = result.eventId;
+          saveRecords(); renderRecords();
+          if (result.status === 'synced') done++;
+        });
+      });
+    });
+    learnTodo.forEach(function (x) {
+      chain = chain.then(function () {
+        if (!googleLinked()) return;
+        x.sync = 'sending'; persistLearned(); renderLearned();
+        return postLearned(x).then(function (result) {
+          var fresh = findLearned(x.id) || x;
+          fresh.sync = result.status;
+          if (result.eventId) fresh.eventId = result.eventId;
+          persistLearned(); renderLearned();
+          if (result.status === 'synced') done++;
+        });
+      });
+    });
+    chain.then(function () {
+      if (done) toast('오늘 기록 ' + done + '개를 내 캘린더에도 넣었어요');
+    }).catch(function () {});
+  }
+
+  function googleConnect(isRe) {
+    if (!G) { toast('Google 로그인 모듈을 불러오지 못했어요'); return; }
+    var btn = isRe && gReSignIn ? gReSignIn : gSignIn;
+    if (btn) btn.disabled = true;
+    gSetStatus('Google 로그인 창을 여는 중이에요…', '');
+    G.signIn().then(function () {
+      gSetStatus('내 캘린더에 연결했어요. 이제 오늘 기록을 맞춰요.', 'on');
+      toast('Google 계정으로 연결했어요');
+      refreshGoogleUi();
+      return pullFromCalendar({ silent: true }).then(pushLocalToday);
+    }).catch(function (err) {
+      var msg = googleErrText(err);
+      gSetStatus(msg, 'fail');
+      toast(msg);
+    }).then(function () {
+      if (btn) btn.disabled = false;
+      paintGoogleCard();
+    });
+  }
+
+  if (gSignIn) gSignIn.addEventListener('click', function () { googleConnect(false); });
+  if (gReSignIn) gReSignIn.addEventListener('click', function () { googleConnect(true); });
+  if (gSignOut) gSignOut.addEventListener('click', function () {
+    if (!G) return;
+    G.signOut().then(function () {
+      gSetStatus('로그아웃했어요. 이 기기의 기록은 그대로 남아 있어요.', '');
+      toast('Google 로그아웃했어요');
+      refreshGoogleUi();
+    });
+  });
+  if (gSyncNow) gSyncNow.addEventListener('click', function () {
+    if (!G || !G.isConfigured || !G.isConfigured()) return;
+    gSetStatus('Google 캘린더와 맞추는 중이에요…', '');
+    pullFromCalendar({ say: true }).then(function () {
+      if (googleLinked()) gSetStatus('오늘 기록을 Google 캘린더와 맞췄어요.', 'on');
+    });
+  });
+  if (gNewCal) gNewCal.addEventListener('click', function () {
+    if (!G || !G.tokenValid || !G.tokenValid()) {
+      gSetStatus('먼저 다시 로그인을 눌러 주세요', 'fail');
+      paintGoogleCard();
+      return;
+    }
+    var nm = (G.defaultCalendarName ? G.defaultCalendarName() : '스스무 집중 기록') + ' ' + todayKey();
+    gNewCal.disabled = true;
+    gSetStatus('내 Google 계정에 새 캘린더를 만드는 중이에요…', '');
+    G.createCalendar(nm).then(function (cal) {
+      gSetStatus('\'' + cal.name + '\' 캘린더를 만들어 연결했어요.', 'on');
+      toast('새 캘린더를 만들었어요');
+      refreshGoogleUi();
+      loadGoogleCalendars();
+    }).catch(function (err) {
+      gSetStatus(googleErrText(err), 'fail');
+    }).then(function () {
+      if (gNewCal) gNewCal.disabled = false;
+      paintGoogleCard();
+    });
+  });
+  if (gCalSelect) gCalSelect.addEventListener('change', function () {
+    if (!G) return;
+    var opt = gCalSelect.options[gCalSelect.selectedIndex];
+    var nm = opt ? String(opt.textContent || '').replace(/\s*\((기본 캘린더|지금 쓰는 캘린더)\)\s*$/, '') : '';
+    G.selectCalendar(gCalSelect.value, nm);
+    gSetStatus('\'' + nm + '\' 캘린더로 바꿨어요.', 'on');
+    toast('캘린더를 바꿨어요');
+    refreshGoogleUi();
+    pullFromCalendar({ silent: true });
+  });
+  if (gPopupSet) gPopupSet.addEventListener('change', function () {
+    settings.googlePopup = !!gPopupSet.checked;
+    store.set(K_SETTINGS, settings);
+    toast(settings.googlePopup ? '캘린더 팝업 알림을 켰어요' : '캘린더 팝업 알림을 껐어요');
+  });
+  if (gCopyGuide) gCopyGuide.addEventListener('click', function () {
+    var guide = [
+      '스스무 Google 로그인 준비 (3단계)',
+      '1. console.cloud.google.com 에서 프로젝트를 만들고 OAuth 동의 화면을 External로 설정해요. 테스트 사용자에 내 Gmail을 넣어요.',
+      '2. 사용자 인증 정보 > OAuth 클라이언트 ID > 웹 애플리케이션. 승인된 JavaScript 출처에 ' + location.origin + ' 를 넣어요.',
+      '3. 나온 클라이언트 ID를 config.js 의 GOOGLE_CLIENT_ID 에 붙여 넣고 저장해요.',
+      '자세한 안내: docs/SETUP-GOOGLE-OAUTH.md'
+    ].join('\n');
+    copyText(guide, function (ok) { toast(ok ? '설정 안내를 복사했어요' : '복사가 안 됐어요'); });
+  });
+
+  /* ---------- 삼성 갤럭시: 홈 화면에 앱 설치 ---------- */
+  var deferredInstall = null;
+  function androidHint() {
+    if (isIOS) return '아이폰·아이패드는 Safari의 공유 버튼 > 홈 화면에 추가를 눌러 주세요.';
+    if (isSamsungBrowser) return '삼성 인터넷을 쓰고 있다면 Chrome에서 여는 것을 권해요. Chrome 주소창 메뉴 > 앱 설치를 누르면 홈 화면에 앱으로 설치돼요.';
+    if (isAndroid) return 'Chrome 주소창 오른쪽 메뉴(⋮) > 앱 설치를 누르면 홈 화면에 앱으로 설치돼요.';
+    return '브라우저 주소창 옆 설치 아이콘이나 메뉴에서 이 사이트를 앱으로 설치할 수 있어요.';
+  }
+  function paintInstall() {
+    if (installBtn) installBtn.hidden = !deferredInstall;
+    if (installNote) installNote.textContent = deferredInstall ? '아래 버튼을 누르면 홈 화면에 앱으로 설치돼요.' : androidHint();
+  }
+  window.addEventListener('beforeinstallprompt', function (e) {
+    if (e && e.preventDefault) e.preventDefault();
+    deferredInstall = e;
+    paintInstall();
+  });
+  window.addEventListener('appinstalled', function () {
+    deferredInstall = null;
+    paintInstall();
+    toast('홈 화면에 설치했어요');
+  });
+  if (installBtn) installBtn.addEventListener('click', function () {
+    if (!deferredInstall) { toast('Chrome 메뉴의 앱 설치를 눌러 주세요'); return; }
+    var p = deferredInstall;
+    deferredInstall = null;
+    try {
+      p.prompt();
+      if (p.userChoice && p.userChoice.then) {
+        p.userChoice.then(function (res) {
+          toast(res && res.outcome === 'accepted' ? '설치를 시작했어요' : '나중에 설치할 수 있어요');
+          paintInstall();
+        }).catch(function () { paintInstall(); });
+      } else {
+        paintInstall();
+      }
+    } catch (e) { paintInstall(); }
+  });
+
   /* ---------- 설정 ---------- */
   function openSettings() {
     setName.value = settings.nickname || '';
@@ -2618,6 +2973,8 @@
     updateNoti();
     refreshSyncLink();
     ntfyIdle();
+    paintGoogleCard();
+    paintInstall();
     settingsSheet.hidden = false;
     document.body.style.overflow = 'hidden';
     loadGsCode();
@@ -2737,7 +3094,7 @@
       var after = Math.ceil(remainMs() / 1000);
       if (before - after > 120 && T.running) say(MSG.back);
     }
-    if (settings.url && Date.now() - lastPullAt > 5 * 60 * 1000) {
+    if (calConnected() && Date.now() - lastPullAt > 5 * 60 * 1000) {
       pullFromCalendar({ silent: true });
     }
     setTimeout(askPendingOnce, 600);
@@ -2822,6 +3179,8 @@
   setupVoice();
   render();
   updateNoti();
+  paintInstall();
+  paintGoogleCard();
   renderAds();
   refreshSyncLink();
 
@@ -2836,25 +3195,133 @@
     say(MSG.hello, { n: Math.round(T.duration / 60000) });
   }
 
-  if (settings.url) {
+  if (calConnected()) {
     setSyncState('캘린더에서 오늘 기록을 불러오는 중');
     pullFromCalendar({ silent: true });
   }
 
   setInterval(tick, 250);
 
-  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  /* ---------- 새 버전 확인과 적용 배너 ---------- */
+  var swReg = null;
+  var applyingUpdate = false;
+  var dismissedVer = '';
+  try { dismissedVer = sessionStorage.getItem('susumu.updateDismissed.v1') || ''; } catch (e) {}
+
+  function verNum(v) {
+    var m = String(v || '').match(/(\d+)/);
+    return m ? Number(m[1]) : 0;
+  }
+  function bannerAllowed(ver) {
+    if (!ver) return true;
+    if (!dismissedVer) return true;
+    if (dismissedVer === ver) return false;
+    return !(verNum(dismissedVer) && verNum(ver) <= verNum(dismissedVer));
+  }
+  function showUpdateBanner(ver) {
+    if (!updateBanner) return;
+    if (ver && !bannerAllowed(ver)) return;
+    if (updateText) updateText.textContent = ver ? '새 버전이 있어요 (' + ver + ')' : '새 버전이 있어요';
+    updateBanner.hidden = false;
+    updateBanner.classList.remove('show');
+    void updateBanner.offsetWidth;
+    updateBanner.classList.add('show');
+  }
+  function hideUpdateBanner() { if (updateBanner) updateBanner.hidden = true; }
+  function checkVersion() {
+    if (typeof fetch !== 'function') return;
+    fetch('./version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+      if (!r.ok) return null;
+      return r.text();
+    }).then(function (txt) {
+      if (!txt) return;
+      var data = null;
+      try { data = JSON.parse(txt); } catch (e) { return; }
+      if (!data || !data.version) return;
+      var remote = String(data.version).trim();
+      if (remote && verNum(remote) > verNum(APP_VERSION)) showUpdateBanner(remote);
+    }).catch(function () {});
+  }
+  /* 앱 껍데기 캐시만 지워요. localStorage의 기록·설정은 절대 건드리지 않아요. */
+  function clearShellCaches() {
+    if (!('caches' in window)) return Promise.resolve();
+    return caches.keys().then(function (keys) {
+      return Promise.all(keys.filter(function (k) { return /^susumu-/.test(k); }).map(function (k) { return caches.delete(k); }));
+    }).catch(function () {});
+  }
+  function reloadForUpdate() {
+    try { sessionStorage.setItem('susumu.justUpdated.v1', '1'); } catch (e) {}
+    location.reload();
+  }
+  function applyUpdate() {
+    if (applyingUpdate) return;
+    applyingUpdate = true;
+    if (updateApply) { updateApply.disabled = true; updateApply.textContent = '적용 중…'; }
+    var finishHard = function () { clearShellCaches().then(reloadForUpdate); };
+    if (!swReg) { finishHard(); return; }
+    var waited = 0;
+    var waitForWorker = function () {
+      if (swReg.waiting) {
+        var w = swReg.waiting;
+        var done = false;
+        navigator.serviceWorker.addEventListener('controllerchange', function () {
+          if (done) return;
+          done = true;
+          reloadForUpdate();
+        });
+        try { w.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {}
+        setTimeout(function () { if (!done) { done = true; finishHard(); } }, 1800);
+        return;
+      }
+      waited += 100;
+      if (waited >= 1600) { finishHard(); return; }
+      setTimeout(waitForWorker, 100);
+    };
+    try { swReg.update().catch(function () {}); } catch (e) {}
+    waitForWorker();
+  }
+  if (updateApply) updateApply.addEventListener('click', applyUpdate);
+  if (updateClose) updateClose.addEventListener('click', function () {
+    var m = String((updateText && updateText.textContent) || '').match(/\((v\d+)\)/);
+    if (m) {
+      dismissedVer = m[1];
+      try { sessionStorage.setItem('susumu.updateDismissed.v1', dismissedVer); } catch (e) {}
+    }
+    hideUpdateBanner();
+  });
+
+  var SW_READY = ('serviceWorker' in navigator) && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1');
+  if (SW_READY) {
     window.addEventListener('load', function () {
-      var hadController = !!navigator.serviceWorker.controller;
-      var reloading = false;
-      navigator.serviceWorker.addEventListener('controllerchange', function () {
-        if (!hadController || reloading) return;
-        reloading = true;
-        location.reload();
-      });
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function (reg) {
-        if (reg) reg.update().catch(function () {});
+        swReg = reg;
+        /* 이미 기다리고 있는 새 일꾼이 있으면 바로 배너를 띄워요. */
+        if (reg.waiting && navigator.serviceWorker.controller) { showUpdateBanner(''); checkVersion(); }
+        reg.addEventListener('updatefound', function () {
+          var nw = reg.installing;
+          if (!nw) return;
+          nw.addEventListener('statechange', function () {
+            if (nw.state === 'installed' && navigator.serviceWorker.controller) { showUpdateBanner(''); checkVersion(); }
+          });
+        });
+        try { reg.update().catch(function () {}); } catch (e) {}
       }).catch(function () {});
     });
+    setInterval(function () {
+      if (document.visibilityState === 'visible') {
+        checkVersion();
+        if (swReg) { try { swReg.update().catch(function () {}); } catch (e) {} }
+      }
+    }, 30 * 60 * 1000);
   }
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) checkVersion();
+  });
+  checkVersion();
+  try {
+    if (sessionStorage.getItem('susumu.justUpdated.v1') === '1') {
+      sessionStorage.removeItem('susumu.justUpdated.v1');
+      setTimeout(function () { toast('새 버전으로 열었어요 (' + APP_VERSION + ')'); }, 700);
+    }
+  } catch (e) {}
 })();

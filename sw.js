@@ -1,37 +1,44 @@
-var CACHE = 'susumu-v26';
+var CACHE = 'susumu-v27';
 var ASSETS = [
   './',
   './index.html',
-  './style.css?v=26',
-  './app.js?v=26',
-  './tabs.js?v=26',
-  './speech.js?v=26',
-  './chat.js?v=26',
-  './health.js?v=26',
-  './conflict.js?v=26',
+  './config.js?v=27',
+  './style.css?v=27',
+  './app.js?v=27',
+  './auth-calendar.js?v=27',
+  './tabs.js?v=27',
+  './speech.js?v=27',
+  './chat.js?v=27',
+  './health.js?v=27',
+  './conflict.js?v=27',
   './manifest.webmanifest',
-  './icons/turtle.svg?v=26',
-  './icons/turtle.png?v=26',
-  './icons/turtle-128.png?v=26',
-  './icons/apple-touch-icon.png?v=26',
-  './icons/apple-touch-icon-167.png?v=26',
-  './icons/apple-touch-icon-152.png?v=26',
-  './icons/apple-touch-icon-120.png?v=26',
-  './icons/icon-180.png?v=26',
-  './icons/icon-192.png?v=26',
-  './icons/icon-512.png?v=26',
-  './icons/icon-maskable-512.png?v=26',
-  './icons/icon-1024.png?v=26',
+  './icons/turtle.svg?v=27',
+  './icons/turtle.png?v=27',
+  './icons/turtle-128.png?v=27',
+  './icons/apple-touch-icon.png?v=27',
+  './icons/apple-touch-icon-167.png?v=27',
+  './icons/apple-touch-icon-152.png?v=27',
+  './icons/apple-touch-icon-120.png?v=27',
+  './icons/icon-180.png?v=27',
+  './icons/icon-192.png?v=27',
+  './icons/icon-512.png?v=27',
+  './icons/icon-maskable-512.png?v=27',
+  './icons/icon-1024.png?v=27',
   './apps-script/Code.gs',
   './privacy.html'
 ];
 
 self.addEventListener('install', function (e) {
+  /* 새 버전은 바로 켜지지 않고 기다려요. 앱 화면의 '새 버전 적용하기' 배너를 누르면 그때 켜져요. */
   e.waitUntil(
-    caches.open(CACHE).then(function (c) { return c.addAll(ASSETS); }).then(function () {
-      return self.skipWaiting();
-    })
+    caches.open(CACHE).then(function (c) { return c.addAll(ASSETS); })
   );
+});
+
+self.addEventListener('message', function (e) {
+  if (e.data && e.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('activate', function (e) {
@@ -49,6 +56,9 @@ self.addEventListener('fetch', function (e) {
   if (req.method !== 'GET') return;
   var url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+
+  /* 버전 확인 파일은 항상 네트워크에서 새로 읽어요. 캐시에 남기지 않아요. */
+  if (/\/version\.json$/.test(url.pathname)) return;
 
   if (req.mode === 'navigate') {
     e.respondWith(
@@ -69,6 +79,19 @@ self.addEventListener('fetch', function (e) {
         caches.open(CACHE).then(function (c) { c.put(req, copy); });
         return res;
       });
+    })
+  );
+});
+
+/* 안드로이드·갤럭시에서 알림을 누르면 이미 열려 있는 스스무 창으로 가요. 없으면 새로 열어요. */
+self.addEventListener('notificationclick', function (e) {
+  e.notification.close();
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
+      for (var i = 0; i < list.length; i++) {
+        if (list[i] && list[i].focus) return list[i].focus();
+      }
+      if (self.clients.openWindow) return self.clients.openWindow('./');
     })
   );
 });

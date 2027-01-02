@@ -11,7 +11,7 @@
  * 다른 웹사이트 페이지에서 곧바로 보내는 알림을 막아서(HTTP 403), 여기서 대신 보내 줘요.
  */
 
-var CALENDAR_NAME = '로또: system';   // 이 이름의 캘린더를 써요. 비워 두면 기본 캘린더.
+var CALENDAR_NAME = '';   // 예: '스스무 집중 기록'. 비워 두면 기본 캘린더를 써요.
 var CALENDAR_ID = '';                 // 이름 대신 ID로 지정하고 싶을 때 여기에.
 var CALENDAR_TIMEZONE = 'Asia/Seoul';
 

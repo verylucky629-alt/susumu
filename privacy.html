@@ -11,9 +11,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@300;400;700&family=Nanum+Pen+Script&display=swap" rel="stylesheet">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css">
-<link rel="icon" type="image/svg+xml" href="./icons/turtle.svg?v=26">
-<link rel="icon" type="image/png" href="./icons/icon-192.png?v=26">
-<link rel="stylesheet" href="./style.css?v=26">
+<link rel="icon" type="image/svg+xml" href="./icons/turtle.svg?v=27">
+<link rel="icon" type="image/png" href="./icons/icon-192.png?v=27">
+<link rel="stylesheet" href="./style.css?v=27">
 </head>
 <body>
 <div class="paperGrain" aria-hidden="true"></div>
@@ -21,7 +21,7 @@
 <header class="top">
   <div class="brand">
     <span class="logo" aria-hidden="true">
-      <img src="./icons/turtle.png?v=26" alt="" width="92" height="92" decoding="async">
+      <img src="./icons/turtle.png?v=27" alt="" width="92" height="92" decoding="async">
     </span>
     <h1>개인정보 처리방침</h1>
     <p>스스무</p>
@@ -29,12 +29,12 @@
 </header>
 
 <main class="legal">
-  <p class="date">시행일 2026년 12월 14일</p>
+  <p class="date">시행일 2027년 1월 2일</p>
 
   <p>스스무는 회원가입 없이 쓰는 집중 타이머입니다. 이 문서는 스스무가 어떤 정보를 다루고, 어디에 저장하며, 이용자가 무엇을 할 수 있는지 설명합니다.</p>
 
   <h2>1. 모으는 정보</h2>
-  <p>스스무는 이름, 이메일, 전화번호, 주소 같은 개인정보를 받지 않습니다. 회원가입, 로그인, 결제 절차가 없습니다. 앱을 쓰는 데 필요한 정보는 이용자의 브라우저 안에서만 만들어집니다.</p>
+  <p>스스무는 자체 서버를 두지 않아 이름, 전화번호, 주소 같은 정보를 따로 받지 않습니다. 결제 절차도 없습니다. 앱을 쓰는 데 필요한 정보는 이용자의 브라우저 안에서만 만들어집니다. 다만 이용자가 직접 Google 로그인을 켜면, 그 Google 계정의 이메일 주소와 고른 캘린더 정보를 그 브라우저에 기억해 둡니다.</p>
 
   <h2>2. 기기에 저장되는 것</h2>
   <p>아래 항목은 브라우저의 로컬 저장소(localStorage)에만 저장되고, 스스무를 만든 사람의 서버로 보내지 않습니다.</p>
@@ -42,11 +42,17 @@
     <li>설정에서 정한 호칭</li>
     <li>알림음과 알림 설정</li>
     <li>타이머 기록과 한 줄 메모</li>
-    <li>구글 캘린더 연동에 사용하는 웹 앱 주소와 캘린더 ID</li>
+    <li>Google 로그인을 켠 경우: Google 계정 이메일 주소, 고른 캘린더 ID와 이름</li>
+    <li>구글 캘린더 연동에 사용하는 웹 앱 주소와 캘린더 ID (직접 넣은 경우에만)</li>
   </ul>
   <p>브라우저 데이터를 지우면 이 정보도 함께 지워집니다. 시크릿 모드에서는 창을 닫을 때 기록이 사라질 수 있습니다.</p>
 
-  <h2>3. 구글 캘린더 연동</h2>
+  <h2>3. Google 로그인과 Google 캘린더 연동</h2>
+  <p>이용자가 설정에서 Google 로그인을 누르면, Google Identity Services가 발급한 액세스 토큰으로 이용자의 Google 캘린더에만 접근합니다. 스스무는 별도의 서버를 거치지 않고 브라우저에서 Google API를 바로 호출하며, 클라이언트 시식릿이나 비밀 키를 쓰지 않습니다.</p>
+  <p>로그인하면 이용자의 Google 계정 안에 '스스무 집중 기록' 캘린더를 하나 만들어 그 캘린더에 기록을 일정으로 넣고, 같은 캘린더의 오늘 일정을 읽어 와 앱의 오늘 기록에 보여 줍니다. 이용자가 다른 캘린더를 고르면 그 캘린더만 읽고 씁니다. 일정에는 제목과 메모, 팝업 알림이 들어가며, 그 뒤의 보관과 관리는 이용자의 Google 계정 정책을 따릅니다.</p>
+  <p>읽어 온 내용과 로그인 정보는 이용자의 기기 브라우저에만 저장되고 다른 곳으로 보내지 않습니다. 액세스 토큰은 그 탭을 닫으면 지워지고, 로그아웃하면 엮매칭 해지됩니다.</p>
+
+  <h2>3-1. Apps Script 웹 앱 연동 (고급, 선택)</h2>
   <p>이용자가 직접 만든 구글 Apps Script 웹 앱 주소를 설정에 넣은 경우에만, 기록을 저장할 때 그 주소로 기록이 전송됩니다. 전송된 기록은 이용자의 구글 캘린더에 일정으로 만들어지며, 그 뒤의 보관과 관리는 이용자의 구글 계정 정책을 따릅니다.</p>
   <p>같은 주소로 오늘 날짜의 일정을 읽어 와 앱의 오늘 기록에 함께 보여 줍니다. 읽어 온 내용은 이용자의 기기 브라우저에만 저장되고 다른 곳으로 보내지 않습니다. 스스무는 별도의 캘린더 서버를 운영하지 않습니다.</p>
   <p>설정의 동기화 링크에는 이용자의 웹 앱 주소가 들어 있습니다. 이 링크를 다른 사람에게 보내면 그 사람도 해당 캘린더에 접근할 수 있으니, 본인 기기에서만 쓰는 것을 권합니다.</p>
@@ -67,7 +73,7 @@
   <p>스스무는 자체 서버를 두지 않아 방문 기록을 직접 모으지 않습니다. 다만 사이트를 올려 둔 호스팅 사업자(예: GitHub Pages)가 서비스 운영을 위해 접속 관련 정보를 남길 수 있습니다. 그 정보는 해당 사업자의 정책을 따릅니다.</p>
 
   <h2>8. 이용자의 권리</h2>
-  <p>이용자는 언제든지 브라우저 설정에서 저장된 기록과 설정을 삭제할 수 있습니다. 캘린더로 보낸 기록은 구글 캘린더에서 직접 지울 수 있습니다.</p>
+  <p>이용자는 언제든지 브라우저 설정에서 저장된 기록과 설정을 삭제할 수 있습니다. Google 로그인은 설정의 로그아웃으로 언제든지 엮매칭을 해지할 수 있고, 캘린더로 보낸 기록은 구글 캘린더에서 직접 지울 수 있습니다.</p>
 
   <h2>9. 어린이</h2>
   <p>스스무는 만 14세 미만 어린이를 주 대상으로 하지 않으며, 어린이의 개인정보를 따로 모으지 않습니다.</p>
@@ -82,7 +88,7 @@
 </main>
 
 <footer class="foot">
-  <p>스스무는 서버 없이 브라우저에서만 돌아가요. 기록은 이 기기에만 저장돼요.</p>
+  <p>스스무는 서버 없이 브라우저에서만 돌아가요. 기록은 이 기기에 저장되고, Google 로그인을 켜면 내 캘린더에도 들어가요.</p>
 </footer>
 </body>
 </html>
