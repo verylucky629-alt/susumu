@@ -1,5 +1,5 @@
 {
-  "version": "v27",
+  "version": "v28",
   "build": "2027-01-02",
-  "notes": "Google 로그인으로 내 캘린더와 양방향 동기화, 삼성 갤럭시 대응, 새 버전 적용 배너"
+  "notes": "Google OAuth 클라이언트 ID 연결로 Google 로그인과 캘린더 동기화 켜짐"
 }
