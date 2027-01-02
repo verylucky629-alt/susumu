@@ -345,6 +345,8 @@
   var pendingCard = $('#pendingCard');
   var pendingTitle = $('#pendingTitle');
   var pendingWhen = $('#pendingWhen');
+  var pendingList = $('#pendingList');
+  var pendingMore = $('#pendingMore');
   var recStart = $('#recStart');
   var recEnd = $('#recEnd');
   var recMins = $('#recMins');
@@ -416,11 +418,30 @@
   }
 
   var toastTimer = null;
-  function toast(text) {
-    toastEl.textContent = text;
+  function showToast(text, action) {
+    toastEl.textContent = '';
+    toastEl.appendChild(document.createTextNode(String(text || '')));
+    if (action) {
+      var act = document.createElement('button');
+      act.type = 'button';
+      act.className = 'toastAct';
+      act.textContent = action.label;
+      act.addEventListener('click', function () {
+        if (toastTimer) clearTimeout(toastTimer);
+        action.fn();
+      });
+      toastEl.appendChild(act);
+    }
+    toastEl.classList.toggle('hasAct', !!action);
     toastEl.classList.add('show');
     if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 2600);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, action ? 4500 : 2600);
+  }
+  function toast(text) {
+    showToast(text, null);
+  }
+  function toastUndo(text, label, fn) {
+    showToast(text, { label: label, fn: fn });
   }
 
   /* ---------- 소리 ---------- */
@@ -500,7 +521,7 @@
     try {
       new Notification('스스무', {
         body: text,
-        icon: './icons/icon-192.png?v=24',
+        icon: './icons/icon-192.png?v=25',
         tag: 'lotto-complete',
         silent: true
       });
@@ -699,9 +720,8 @@
     if (!restored && !document.hidden && wasMode !== 'break') {
       setTimeout(function () {
         if (!T.done || !sheet.hidden) return;
-        var p = firstPending();
-        if (p) openRecord({ startMs: p.startMs, endMs: p.endMs, mode: p.mode });
-        else openRecord();
+        /* 대기 블록이 여러 개여도 방금 끝난 이 블록을 먼저 물어봐요. */
+        openRecord({ startMs: startMs, endMs: endMs, mode: 'focus' });
       }, 1100);
     }
   }
@@ -842,18 +862,66 @@
     persistPending();
     renderPending();
   }
-  function dropPendingFor(rec) {
+  function findPendingId(startMs, endMs) {
+    var id = Math.round(startMs / 60000) + ':' + Math.round(endMs / 60000);
+    for (var i = 0; i < pending.length; i++) {
+      if (blockId(pending[i]) === id) return id;
+    }
+    return '';
+  }
+  function pendingMins(p) {
+    return Math.max(1, Math.round((p.endMs - p.startMs) / 60000));
+  }
+  /* 오늘이면 빈 글자, 어제면 '어제', 그 앞이면 '1/1' 꼴로 보여 줘요. */
+  function dayTag(ms) {
+    var d = new Date(ms);
+    var key = todayKey(d);
+    if (key === todayKey()) return '';
+    var y = new Date();
+    y.setDate(y.getDate() - 1);
+    if (key === todayKey(y)) return '어제';
+    return (d.getMonth() + 1) + '/' + d.getDate();
+  }
+  function dropPendingFor(rec, pendingId) {
+    /* 목록에서 고른 블록은 그 블록 하나만 대기 줄에서 빼요. */
+    if (pendingId) {
+      var beforeId = pending.length;
+      pending = pending.filter(function (p) { return blockId(p) !== pendingId; });
+      if (pending.length !== beforeId) { persistPending(); renderPending(); return; }
+    }
     if (!rec || !rec.start || !rec.end) return;
     var s = hhmmToMin(rec.start);
     var e = hhmmToMin(rec.end);
     var before = pending.length;
     pending = pending.filter(function (p) {
       var a = new Date(p.startMs), b = new Date(p.endMs);
+      if (rec.date && todayKey(a) !== rec.date) return true;
       var ps = a.getHours() * 60 + a.getMinutes();
       var pe = b.getHours() * 60 + b.getMinutes();
       return Math.abs(ps - s) > 3 || Math.abs(pe - e) > 3;
     });
     if (pending.length !== before) { persistPending(); renderPending(); }
+  }
+  function dismissPending(id) {
+    var idx = -1;
+    for (var i = 0; i < pending.length; i++) {
+      if (blockId(pending[i]) === id) { idx = i; break; }
+    }
+    if (idx < 0) return;
+    var item = pending[idx];
+    pending.splice(idx, 1);
+    persistPending();
+    renderPending();
+    toastUndo('이 블록을 지웠어요', '되돌리기', function () {
+      for (var j = 0; j < pending.length; j++) {
+        if (blockId(pending[j]) === blockId(item)) return;
+      }
+      pending.push(item);
+      pending.sort(function (a, b) { return a.startMs - b.startMs; });
+      persistPending();
+      renderPending();
+      toast('되돌렸어요');
+    });
   }
   function sweepPending() {
     // 캘린더에서 가져온 기록이 이미 그 시간을 덮고 있으면 다시 물어보지 않아요.
@@ -874,35 +942,133 @@
     });
     if (pending.length !== before) { persistPending(); renderPending(); }
   }
+  var pendingExpanded = false;
   function renderPending() {
-    if (!pendingCard) return;
+    if (!pendingCard || !pendingList) return;
     var list = focusPending();
-    var p = list.length ? list[0] : null;
-    if (!p) { pendingCard.hidden = true; return; }
+    pendingList.innerHTML = '';
+    if (!list.length) {
+      pendingCard.hidden = true;
+      if (pendingMore) pendingMore.hidden = true;
+      if (pendingWhen) pendingWhen.hidden = true;
+      pendingExpanded = false;
+      return;
+    }
     pendingCard.hidden = false;
-    var n = Math.max(1, Math.round((p.endMs - p.startMs) / 60000));
-    pendingTitle.textContent = '방금 ' + n + '분, 아직 안 적었어요';
-    var when = hhmm(p.startMs) + ' ~ ' + hhmm(p.endMs);
-    if (list.length > 1) when += ' · ' + list.length + '개 남음';
-    pendingWhen.textContent = when;
+    /* 새 블록이 위로 오게 최신순으로 보여 줘요. */
+    var sorted = list.slice().sort(function (a, b) { return b.startMs - a.startMs; });
+    if (sorted.length <= 3) pendingExpanded = false;
+    var shown = pendingExpanded ? sorted : sorted.slice(0, 3);
+
+    if (sorted.length === 1) {
+      var only = sorted[0];
+      var onlyTag = dayTag(only.startMs);
+      pendingTitle.textContent = (onlyTag ? onlyTag + ' ' : '방금 ') + pendingMins(only) + '분, 아직 안 적었어요';
+    } else {
+      pendingTitle.textContent = '아직 안 적은 집중 블록 ' + sorted.length + '개';
+    }
+    if (pendingWhen) {
+      var sub = sorted.length > 1 ? '적을 것만 눌러서 적어 주세요' : '';
+      pendingWhen.textContent = sub;
+      pendingWhen.hidden = !sub;
+    }
+
+    shown.forEach(function (p) {
+      var id = blockId(p);
+      var tag = dayTag(p.startMs);
+      var range = hhmm(p.startMs) + ' ~ ' + hhmm(p.endMs);
+      var who = (tag ? tag + ' ' : '') + range;
+      var li = document.createElement('li');
+      li.className = 'pendingRow';
+      li.setAttribute('data-pid', id);
+
+      if (tag) {
+        var dEl = document.createElement('span');
+        dEl.className = 'pDate';
+        dEl.textContent = tag;
+        li.appendChild(dEl);
+      }
+
+      var when = document.createElement('span');
+      when.className = 'pWhen';
+      var tEl = document.createElement('span');
+      tEl.className = 'pTime';
+      tEl.textContent = range;
+      when.appendChild(tEl);
+      var mEl = document.createElement('span');
+      mEl.className = 'pDur';
+      mEl.textContent = pendingMins(p) + '분';
+      when.appendChild(mEl);
+      li.appendChild(when);
+
+      var go = document.createElement('button');
+      go.type = 'button';
+      go.className = 'pGo';
+      go.setAttribute('data-act', 'log');
+      go.setAttribute('aria-label', who + ' 블록 적기');
+      go.textContent = '적기';
+      li.appendChild(go);
+
+      var drop = document.createElement('button');
+      drop.type = 'button';
+      drop.className = 'pDrop';
+      drop.setAttribute('data-act', 'drop');
+      drop.setAttribute('aria-label', who + ' 블록 지우기');
+      drop.textContent = '×';
+      li.appendChild(drop);
+
+      pendingList.appendChild(li);
+    });
+
+    if (pendingMore) {
+      if (sorted.length > 3) {
+        var rest = sorted.length - shown.length;
+        pendingMore.hidden = false;
+        pendingMore.textContent = pendingExpanded ? '접기' : '나머지 ' + rest + '개 더 보기';
+        pendingMore.setAttribute('aria-expanded', pendingExpanded ? 'true' : 'false');
+      } else {
+        pendingMore.hidden = true;
+        pendingMore.textContent = '';
+      }
+    }
   }
   var askedBlocks = {};
   function askPendingOnce() {
     // 화면을 보고 있지 않을 때 끝난 블록은, 돌아왔을 때 한 번만 다시 물어봐요.
     if (!sheet.hidden) return;
-    var p = firstPending();
+    var list = focusPending();
+    var p = null;
+    /* 대기 목록은 오래된 순이라, 뒤에서부터 방금 끝난 블록을 찾아요. */
+    for (var i = list.length - 1; i >= 0; i--) {
+      if (Date.now() - list[i].endMs <= 15 * 60 * 1000) { p = list[i]; break; }
+    }
     if (!p) return;
-    if (Date.now() - p.endMs > 15 * 60 * 1000) return;
     var id = blockId(p);
     if (askedBlocks[id]) return;
     askedBlocks[id] = 1;
-    openRecord({ startMs: p.startMs, endMs: p.endMs, mode: p.mode });
+    openRecord({ startMs: p.startMs, endMs: p.endMs, mode: 'focus', pendingId: id });
   }
-  if (pendingCard) {
-    pendingCard.addEventListener('click', function () {
-      var p = firstPending();
-      if (!p) { openRecord({ now: true }); return; }
-      openRecord({ startMs: p.startMs, endMs: p.endMs, mode: p.mode, voice: true });
+  if (pendingList) {
+    pendingList.addEventListener('click', function (ev) {
+      var btn = ev.target.closest('button[data-act]');
+      if (!btn) return;
+      var row = btn.closest('.pendingRow');
+      if (!row) return;
+      var id = row.getAttribute('data-pid');
+      var p = null;
+      for (var i = 0; i < pending.length; i++) {
+        if (blockId(pending[i]) === id) { p = pending[i]; break; }
+      }
+      if (!p) { renderPending(); return; }
+      if (btn.getAttribute('data-act') === 'drop') { dismissPending(id); return; }
+      /* 누른 그 블록의 시작·끝·id를 그대로 기록 시트로 넘겨요. */
+      openRecord({ startMs: p.startMs, endMs: p.endMs, mode: 'focus', pendingId: id, voice: true });
+    });
+  }
+  if (pendingMore) {
+    pendingMore.addEventListener('click', function () {
+      pendingExpanded = !pendingExpanded;
+      renderPending();
     });
   }
 
@@ -1170,14 +1336,19 @@
     var block;
     if (opts.startMs && opts.endMs) {
       block = { startMs: opts.startMs, endMs: opts.endMs, mode: opts.mode || 'focus' };
+      block.pendingId = opts.pendingId || findPendingId(block.startMs, block.endMs);
     } else if (opts.now) {
       block = { startMs: Date.now() - T.duration, endMs: Date.now(), mode: T.mode };
+      block.pendingId = '';
     } else if (T.sessionStart) {
       block = { startMs: T.sessionStart, endMs: Date.now(), mode: T.mode };
+      block.pendingId = '';
     } else if (firstPending()) {
-      block = firstPending();
+      var fp = firstPending();
+      block = { startMs: fp.startMs, endMs: fp.endMs, mode: fp.mode, pendingId: blockId(fp) };
     } else {
       block = { startMs: Date.now() - T.duration, endMs: Date.now(), mode: T.mode };
+      block.pendingId = '';
     }
     currentBlock = block;
     currentBlock.mode = 'focus';
@@ -1190,7 +1361,10 @@
     selectedTag = TAGS.indexOf(lastTag) >= 0 ? lastTag : '공부';
     renderTags();
     updateMins();
-    if (sheetTitle) sheetTitle.textContent = blockTitle(block);
+    if (sheetTitle) {
+      var tagHead = dayTag(block.startMs);
+      sheetTitle.textContent = (tagHead ? tagHead + ' ' : '') + blockTitle(block);
+    }
     if (voiceLead) {
       voiceLead.textContent = SR
         ? '마이크를 누르고 방금 한 일을 말해 주세요. 들은 대로 적어 둘게요.'
@@ -1237,9 +1411,13 @@
     if (voice.want) memoText = voiceText() || memoText;
     var usedVoice = !!voiceText();
     stopVoice(false);
+    /* 어제 남은 블록을 적으면 그 블록이 있던 날짜로 저장해요. */
+    var pid = currentBlock && currentBlock.pendingId ? currentBlock.pendingId : '';
+    var recDate = currentBlock && currentBlock.startMs ? todayKey(new Date(currentBlock.startMs)) : todayKey();
+    var recTag = currentBlock && currentBlock.startMs ? dayTag(currentBlock.startMs) : '';
     var rec = {
       id: 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-      date: todayKey(),
+      date: recDate,
       start: s,
       end: e,
       minutes: m,
@@ -1253,10 +1431,10 @@
     records.push(rec);
     sortRecords();
     saveRecords();
-    dropPendingFor(rec);
+    dropPendingFor(rec, pid);
     renderRecords();
     say(MSG.recordSaved);
-    toast(settings.url ? '기록했어요. 캘린더로 보내는 중' : '기록했어요');
+    toast((recTag ? recTag + ' 기록으로 적었어요' : '기록했어요') + (settings.url ? '. 캘린더로 보내는 중' : ''));
     if (settings.url) syncRecord(rec);
     if (rec.tag === '공부') {
       // 공부 기록을 저장하면 같은 시트를 "배운 것" 질문으로 한 번 더 열어요.
