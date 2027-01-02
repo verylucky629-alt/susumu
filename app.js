@@ -77,15 +77,26 @@
     });
   }
 
+  /* 휴식(10분 쉼) 블록은 기록할 일이 아니에요. 집중 블록만 물어봐요. */
+  function isBreakBlock(block) {
+    if (!block) return true;
+    var mode = String(block.mode || '');
+    if (mode === 'break') return true;
+    var mark = [mode, block.label, block.title, block.name, block.text].filter(Boolean).join(' ');
+    return /쉬는\s*\d*\s*분|휴식|break|rest/i.test(mark);
+  }
+
   /* 아직 기록하지 않은 타이머 블록. 창을 닫아도 남아서 나중에 다시 물어봐요. */
   var pending = [];
   var savedPending = store.get(K_PENDING, []);
   if (Array.isArray(savedPending)) {
     var nowMs = Date.now();
     pending = savedPending.filter(function (p) {
-      return p && Number(p.startMs) > 0 && Number(p.endMs) > Number(p.startMs) &&
+      return p && !isBreakBlock(p) && Number(p.startMs) > 0 && Number(p.endMs) > Number(p.startMs) &&
         p.endMs <= nowMs + 60000 && p.endMs > nowMs - 20 * 3600 * 1000;
     }).slice(-12);
+    /* 예전에 쌓인 휴식 블록은 대기 줄에서 지워요. 기록(records)은 건드리지 않아요. */
+    if (pending.length !== savedPending.length) store.set(K_PENDING, pending);
   }
 
   /* 30분 공부 뒤에 남기는 "배운 것" 한 줄. 기록(records)과 따로 쌓아서 합계에 섞이지 않게 해요. */
@@ -489,7 +500,7 @@
     try {
       new Notification('스스무', {
         body: text,
-        icon: './icons/icon-192.png?v=23',
+        icon: './icons/icon-192.png?v=24',
         tag: 'lotto-complete',
         silent: true
       });
@@ -673,7 +684,8 @@
     T.endAt = 0;
     T.lastMode = wasMode;
     T.completedAt = endMs;
-    addPending({ startMs: startMs, endMs: endMs, mode: wasMode });
+    /* 10분 쉼은 기록 질문을 남기지 않아요. 집중 세션만 대기 줄에 넣어요. */
+    if (wasMode !== 'break') addPending({ startMs: startMs, endMs: endMs, mode: 'focus' });
     T.sessionStart = 0;
     persistTimer();
     render();
@@ -684,7 +696,7 @@
       chime();
       notifyComplete(text);
     }
-    if (!restored && !document.hidden) {
+    if (!restored && !document.hidden && wasMode !== 'break') {
       setTimeout(function () {
         if (!T.done || !sheet.hidden) return;
         var p = firstPending();
@@ -765,6 +777,43 @@
     say(isSlump() ? MSG.slump : MSG.cheer);
   });
 
+  /* ---------- 상단 탭 바에 말풍선이 잘리지 않게 ---------- */
+  (function setupCoachTuck() {
+    var tabbar = $('.tabbar');
+    if (!coach || !bubble || !tabbar) return;
+    var tucked = false;
+    var queued = false;
+    function check() {
+      queued = false;
+      if (coach.offsetParent === null) {
+        /* 다른 탭을 보는 중에는 숨김 표시를 풀어 둬요. */
+        if (tucked) { tucked = false; coach.classList.remove('tucked'); }
+        return;
+      }
+      var barBottom = tabbar.getBoundingClientRect().bottom;
+      var bubbleTop = bubble.getBoundingClientRect().top;
+      /* 탭 바 아래로 조금이라도 들어가면 통째로 숨겨요. 다시 내려오면 온전히 보여 줘요. */
+      var next = tucked ? bubbleTop < barBottom + 1 : bubbleTop < barBottom - 1;
+      if (next === tucked) return;
+      tucked = next;
+      coach.classList.toggle('tucked', tucked);
+    }
+    function schedule() {
+      if (queued) return;
+      queued = true;
+      (window.requestAnimationFrame ? window.requestAnimationFrame(check) : setTimeout(check, 16));
+    }
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    window.addEventListener('orientationchange', schedule);
+    window.addEventListener('load', schedule);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(schedule).catch(function () {});
+    if (typeof ResizeObserver !== 'undefined') {
+      try { new ResizeObserver(schedule).observe(bubble); } catch (e) {}
+    }
+    schedule();
+  })();
+
   /* ---------- 아직 안 적은 블록 ---------- */
   function blockId(p) {
     return Math.round(p.startMs / 60000) + ':' + Math.round(p.endMs / 60000);
@@ -772,16 +821,23 @@
   function persistPending() {
     store.set(K_PENDING, pending);
   }
+  function focusPending() {
+    var list = pending.filter(function (p) { return !isBreakBlock(p); });
+    if (list.length !== pending.length) { pending = list; persistPending(); }
+    return list;
+  }
   function firstPending() {
-    return pending.length ? pending[0] : null;
+    var list = focusPending();
+    return list.length ? list[0] : null;
   }
   function addPending(block) {
     if (!block || !block.startMs || !block.endMs || block.endMs <= block.startMs) return;
+    if (isBreakBlock(block)) return;
     var id = blockId(block);
     for (var i = 0; i < pending.length; i++) {
       if (blockId(pending[i]) === id) { renderPending(); return; }
     }
-    pending.push({ startMs: block.startMs, endMs: block.endMs, mode: block.mode === 'break' ? 'break' : 'focus' });
+    pending.push({ startMs: block.startMs, endMs: block.endMs, mode: 'focus' });
     if (pending.length > 12) pending = pending.slice(-12);
     persistPending();
     renderPending();
@@ -820,13 +876,14 @@
   }
   function renderPending() {
     if (!pendingCard) return;
-    var p = firstPending();
+    var list = focusPending();
+    var p = list.length ? list[0] : null;
     if (!p) { pendingCard.hidden = true; return; }
     pendingCard.hidden = false;
     var n = Math.max(1, Math.round((p.endMs - p.startMs) / 60000));
-    pendingTitle.textContent = (p.mode === 'break' ? '쉬는 ' + n + '분' : '방금 ' + n + '분') + ', 아직 안 적었어요';
+    pendingTitle.textContent = '방금 ' + n + '분, 아직 안 적었어요';
     var when = hhmm(p.startMs) + ' ~ ' + hhmm(p.endMs);
-    if (pending.length > 1) when += ' · ' + pending.length + '개 남음';
+    if (list.length > 1) when += ' · ' + list.length + '개 남음';
     pendingWhen.textContent = when;
   }
   var askedBlocks = {};
@@ -1123,6 +1180,7 @@
       block = { startMs: Date.now() - T.duration, endMs: Date.now(), mode: T.mode };
     }
     currentBlock = block;
+    currentBlock.mode = 'focus';
     voice.final = ''; voice.interim = ''; voice.base = '';
     setSheetMode('record');
     recStart.value = hhmm(block.startMs);
@@ -2525,7 +2583,7 @@
     say('캘린더와 연결됐어요. 이제 기록이 양방향으로 오가요.');
   } else if (T.running) {
     say('돌아오셨네요. 타이머는 계속 돌고 있어요.');
-  } else if (T.done) {
+  } else if (T.done && T.mode !== 'break') {
     say('자리를 비운 사이 타이머가 끝나 있었어요. 그때 하던 일, 말로 남겨 둘까요?');
   } else {
     say(MSG.hello, { n: Math.round(T.duration / 60000) });
