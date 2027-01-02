@@ -327,6 +327,9 @@
   var emptyEl = $('#emptyRecords');
   var todayTotal = $('#todayTotal');
   var addRecordBtn = $('#addRecordBtn');
+  var logDoneBtn = $('#logDoneBtn');
+  var doneSavedEl = $('#doneSaved');
+  var bubbleLogBtn = $('#bubbleLogBtn');
   var copyBtn = $('#copyBtn');
   var syncNote = $('#syncNote');
   var syncRow = $('#syncRow');
@@ -521,7 +524,7 @@
     try {
       new Notification('스스무', {
         body: text,
-        icon: './icons/icon-192.png?v=25',
+        icon: './icons/icon-192.png?v=26',
         tag: 'lotto-complete',
         silent: true
       });
@@ -563,7 +566,7 @@
         T.remaining = 0;
         T.lastMode = T.mode;
         T.completedAt = savedT.endAt;
-        addPending({
+        if (!hasPendingEndingAt(savedT.endAt)) addPending({
           startMs: T.sessionStart || savedT.endAt - T.duration,
           endMs: savedT.endAt,
           mode: T.mode
@@ -571,15 +574,31 @@
         T.sessionStart = 0;
       }
     } else {
-      T.remaining = Math.max(0, Math.min(Number(savedT.remaining) || T.duration, T.duration));
+      /* 0(완료)도 그대로 남은 시간으로 살려요. 예전에는 0을 빈값으로 보고 세션 길이로 되돌려
+         완료 뒤 다시 열면 00:00이 아니라 20:00처럼 보였어요. */
+      var savedRem = Number(savedT.remaining);
+      if (savedT.remaining == null || !isFinite(savedRem)) savedRem = T.duration;
+      T.remaining = Math.max(0, Math.min(savedRem, T.duration));
+      if (T.done) T.remaining = 0;
       if (T.done && savedT.completedAt) {
-        addPending({
-          startMs: savedT.completedAt - T.duration,
-          endMs: savedT.completedAt,
-          mode: T.mode
-        });
+        T.completedAt = savedT.completedAt;
+        /* 이미 적거나 지운 완료 블록은 다시 대기 줄에 넣지 않아요. */
+        if (savedT.doneHandledAt !== savedT.completedAt && !hasPendingEndingAt(savedT.completedAt)) {
+          addPending({
+            startMs: savedT.completedAt - T.duration,
+            endMs: savedT.completedAt,
+            mode: T.mode
+          });
+        }
       }
     }
+  }
+
+  function hasPendingEndingAt(endMs) {
+    for (var i = 0; i < pending.length; i++) {
+      if (Math.abs(pending[i].endMs - endMs) <= 60000) return true;
+    }
+    return false;
   }
 
   function persistTimer() {
@@ -592,7 +611,8 @@
       mode: T.mode,
       sessionStart: T.sessionStart,
       lastMode: T.lastMode,
-      completedAt: T.completedAt || 0
+      completedAt: T.completedAt || 0,
+      doneHandledAt: T.doneHandledAt || 0
     });
   }
 
@@ -640,6 +660,7 @@
     });
 
     document.title = T.running ? text + ' 스스무' : '스스무';
+    renderDoneCta();
   }
 
   function startTimer() {
@@ -699,12 +720,14 @@
     var endMs = Date.now();
     var startMs = T.sessionStart || (endMs - T.duration);
     var wasMode = T.mode;
+    doneRecordedAt = 0;
     T.running = false;
     T.done = true;
     T.remaining = 0;
     T.endAt = 0;
     T.lastMode = wasMode;
     T.completedAt = endMs;
+    T.doneHandledAt = 0;
     /* 10분 쉼은 기록 질문을 남기지 않아요. 집중 세션만 대기 줄에 넣어요. */
     if (wasMode !== 'break') addPending({ startMs: startMs, endMs: endMs, mode: 'focus' });
     T.sessionStart = 0;
@@ -869,6 +892,38 @@
     }
     return '';
   }
+  /* 방금 끝낸 집중 세션이 아직 기록되지 않았으면 그 대기 블록을 돌려줘요. */
+  var doneRecordedAt = 0;
+  function doneFocusBlock() {
+    if (!T.done || T.lastMode !== 'focus' || T.mode === 'break') return null;
+    var end = T.completedAt || 0;
+    if (!end) return null;
+    for (var i = pending.length - 1; i >= 0; i--) {
+      var p = pending[i];
+      if (isBreakBlock(p)) continue;
+      if (Math.abs(p.endMs - end) <= 60000) return p;
+    }
+    return null;
+  }
+  function renderDoneCta() {
+    var block = doneFocusBlock();
+    var show = !!block;
+    if (logDoneBtn) logDoneBtn.hidden = !show;
+    if (bubbleLogBtn) bubbleLogBtn.hidden = !show;
+    var justSaved = !!(T.done && T.lastMode === 'focus' && T.mode !== 'break' && !show &&
+      doneRecordedAt && T.completedAt === doneRecordedAt);
+    if (doneSavedEl) doneSavedEl.hidden = !justSaved;
+    var card = $('#timerCard');
+    if (card) card.classList.toggle('doneFocus', show);
+  }
+  function openDoneFocus() {
+    var p = doneFocusBlock();
+    if (!p) { renderDoneCta(); return; }
+    var id = blockId(p);
+    openRecord({ startMs: p.startMs, endMs: p.endMs, mode: 'focus', pendingId: id, voice: true });
+  }
+  if (logDoneBtn) logDoneBtn.addEventListener('click', openDoneFocus);
+  if (bubbleLogBtn) bubbleLogBtn.addEventListener('click', openDoneFocus);
   function pendingMins(p) {
     return Math.max(1, Math.round((p.endMs - p.startMs) / 60000));
   }
@@ -912,6 +967,8 @@
     pending.splice(idx, 1);
     persistPending();
     renderPending();
+    var wasDoneBlock = !!(T.done && T.completedAt && Math.abs(item.endMs - T.completedAt) <= 60000);
+    if (wasDoneBlock) { T.doneHandledAt = T.completedAt; persistTimer(); }
     toastUndo('이 블록을 지웠어요', '되돌리기', function () {
       for (var j = 0; j < pending.length; j++) {
         if (blockId(pending[j]) === blockId(item)) return;
@@ -919,6 +976,7 @@
       pending.push(item);
       pending.sort(function (a, b) { return a.startMs - b.startMs; });
       persistPending();
+      if (wasDoneBlock && T.doneHandledAt === T.completedAt) { T.doneHandledAt = 0; persistTimer(); }
       renderPending();
       toast('되돌렸어요');
     });
@@ -952,6 +1010,7 @@
       if (pendingMore) pendingMore.hidden = true;
       if (pendingWhen) pendingWhen.hidden = true;
       pendingExpanded = false;
+      renderDoneCta();
       return;
     }
     pendingCard.hidden = false;
@@ -1031,6 +1090,7 @@
         pendingMore.textContent = '';
       }
     }
+    renderDoneCta();
   }
   var askedBlocks = {};
   function askPendingOnce() {
@@ -1428,10 +1488,18 @@
     };
     lastTag = selectedTag;
     store.set('susumu.lastTag', lastTag);
+    var doneWas = doneFocusBlock();
+    var doneAt = T.completedAt;
     records.push(rec);
     sortRecords();
     saveRecords();
     dropPendingFor(rec, pid);
+    if (doneWas && doneAt && !doneFocusBlock()) {
+      doneRecordedAt = doneAt;
+      T.doneHandledAt = doneAt;
+      persistTimer();
+      renderDoneCta();
+    }
     renderRecords();
     say(MSG.recordSaved);
     toast((recTag ? recTag + ' 기록으로 적었어요' : '기록했어요') + (settings.url ? '. 캘린더로 보내는 중' : ''));
@@ -2762,7 +2830,8 @@
   } else if (T.running) {
     say('돌아오셨네요. 타이머는 계속 돌고 있어요.');
   } else if (T.done && T.mode !== 'break') {
-    say('자리를 비운 사이 타이머가 끝나 있었어요. 그때 하던 일, 말로 남겨 둘까요?');
+    /* 아직 안 적은 완료 블록이 있을 때만 묻고, 이미 적었거나 지웠으면 평소 인사로 돌아와요. */
+    say(doneFocusBlock() ? '자리를 비운 사이 타이머가 끝나 있었어요. 그때 하던 일, 말로 남겨 둘까요?' : MSG.hello, { n: Math.round(T.duration / 60000) });
   } else {
     say(MSG.hello, { n: Math.round(T.duration / 60000) });
   }
